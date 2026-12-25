@@ -1,0 +1,13 @@
+.agents
+.env
+.env.*
+node_modules
+dist
+server
+functions
+scripts
+menuaha.csv
+menu_prompt.txt
+README.md
+skills-lock.json
+
