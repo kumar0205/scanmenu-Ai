@@ -1,0 +1,71 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=DM+Sans:wght@400;500;600;700&display=swap');
+
+@font-face {
+  font-family: "Upen Sans";
+  src: url("/fonts/UpenSans-VF.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-in { animation: slide-up 0.2s ease-out; }
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  font-family: "Upen Sans", system-ui, sans-serif;
+  font-weight: 500;
+  /* 0 to 100, default 70 */
+  font-variation-settings: "CIRC" 70;
+  -webkit-font-smoothing: antialiased;
+  background-color: #F8FAFC;
+  color: #0F172A;
+}
+
+.dark body {
+  background-color: #0B0F19;
+  color: #F8FAFC;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #F1F5F9; }
+::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+.dark ::-webkit-scrollbar-track { background: #0B0F19; }
+.dark ::-webkit-scrollbar-thumb { background: #334155; }
+.dark ::-webkit-scrollbar-thumb:hover { background: #273449; }
+
+.scanmenu-landing {
+  font-family: "Upen Sans", system-ui, sans-serif;
+  font-weight: 500;
+  font-variation-settings: "CIRC" 70;
+  background-color: #FAFAF8;
+  color: #161513;
+}
+
+.scanmenu-landing .font-heading {
+  font-family: "Upen Sans", system-ui, sans-serif;
+  font-variation-settings: "CIRC" 70;
+}
+
+.scanmenu-landing-scroll::-webkit-scrollbar-track {
+  background: #F5F3EE;
+}
+.scanmenu-landing-scroll::-webkit-scrollbar-thumb {
+  background: #C9C3B8;
+}

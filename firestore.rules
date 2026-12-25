@@ -1,0 +1,283 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    function isSuperAdmin() {
+      return request.auth != null && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'superAdmin') ||
+        request.auth.token.email == 'cjvkumarraja@gmail.com'
+      );
+    }
+
+    function isRestaurantOwner(restaurantId) {
+      return request.auth != null && (
+        // Case 1: restaurant document ID equals the owner's UID (standard registration)
+        request.auth.uid == restaurantId ||
+        // Case 2: restaurant has an ownerId field pointing to the current user
+        (exists(/databases/$(database)/documents/restaurants/$(restaurantId)) &&
+         get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.ownerId == request.auth.uid) ||
+        // Case 3: check via users/{uid}.restaurantId for edge-case account setups
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'owner' &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.restaurantId == restaurantId)
+      );
+    }
+
+    // ─── Staff helpers ────────────────────────────────────────────────────────
+    function isWaiter(restaurantId) {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'waiter' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.restaurantId == restaurantId;
+    }
+
+    // TEMPORARY DEMO MODE helper — remove when demo mode no longer uses Firestore
+    function isDemoRestaurant(restaurantId) {
+      return restaurantId == 'preview-spice-restaurant';
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+
+    match /users/{userId} {
+      allow read: if request.auth != null && (
+        request.auth.uid == userId ||
+        isSuperAdmin() ||
+        (exists(/databases/$(database)/documents/users/$(userId)) &&
+         isRestaurantOwner(get(/databases/$(database)/documents/users/$(userId)).data.restaurantId))
+      );
+      allow create: if request.auth != null && (
+        isSuperAdmin() ||
+        (request.auth.uid == userId &&
+          request.resource.data.role == 'superAdmin' &&
+          request.auth.token.email == 'cjvkumarraja@gmail.com') ||
+        // Owner or SuperAdmin can create staff (waiter) documents
+        ((isRestaurantOwner(request.resource.data.restaurantId) || isSuperAdmin()) &&
+          request.resource.data.role == 'waiter')
+      );
+      allow update: if request.auth != null && (
+        isSuperAdmin() ||
+        (request.auth.uid == userId && (
+          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])) ||
+          (request.resource.data.role == resource.data.role)
+        )) ||
+        // Owner or SuperAdmin can update staff (waiter) documents
+        ((isRestaurantOwner(resource.data.restaurantId) || isSuperAdmin()) &&
+          request.resource.data.role == 'waiter')
+      );
+      allow delete: if isSuperAdmin();
+    }
+    
+    match /restaurants/{restaurantId} {
+      allow get: if true;
+      allow list: if (request.query.limit != null && request.query.limit <= 1) || isSuperAdmin();
+      // Only Super Admin can create new restaurants
+      allow create: if isSuperAdmin();
+      allow update, delete: if request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin());
+      
+      // Admin only collections
+      match /items/{itemId} { allow read: if true; allow write: if request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin()); }
+      match /categories/{categoryId} { allow read: if true; allow write: if request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin()); }
+      match /coupons/{couponId} { allow read: if true; allow write: if request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin()); }
+      match /tables/{tableId} {
+        allow read: if true;
+        allow write: if request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin());
+      }
+
+      // ─── Private subcollection — owner-only ──────────────────────────────
+      // Stores staffConfig (waiterUid, waiterPinHash)
+      // and loginAttempts (rate limit counters).
+      // Cloud Functions (Admin SDK) bypass these rules for write access during staff provisioning.
+      match /private/{doc} {
+        allow read, write: if request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin());
+      }
+      // ─────────────────────────────────────────────────────────────────────
+      
+      // Public / Customer writable collections (securely restricted to increments of 1 only)
+      match /dailyCounters/{dateStr} {
+        allow read: if true;
+        allow create: if request.resource.data.keys().hasOnly(['count']) &&
+                      request.resource.data.count == 1;
+        allow update: if request.resource.data.keys().hasOnly(['count']) &&
+                      request.resource.data.count == resource.data.count + 1;
+        allow delete: if request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin());
+      }
+
+      match /orders/{orderId} {
+        // Read: owner, superAdmin, waiter, the customer who placed it, or temporary demo mode
+        allow read: if isDemoRestaurant(restaurantId) || (request.auth != null && (
+          isRestaurantOwner(restaurantId) ||
+          isSuperAdmin() ||
+          isWaiter(restaurantId) ||
+          resource.data.customerId == request.auth.uid
+        ));
+        allow get: if true; // Allow guests to track their own orders by ID
+
+        // Orders can be created directly by anyone (including guest checkout).
+        // Enforce initial status to prevent setting statuses maliciously.
+        allow create: if isRestaurantOwner(restaurantId) || isSuperAdmin() || (
+          isDemoRestaurant(restaurantId) &&
+          request.resource.data.status in ['pending', 'accepted', 'preparing', 'ready', 'served', 'out_for_delivery', 'delivered', 'completed', 'cancelled'] &&
+          request.resource.data.items is list &&
+          request.resource.data.items.size() > 0 &&
+          request.resource.data.totalAmount is number &&
+          request.resource.data.totalAmount >= 0 &&
+          request.resource.data.orderType in ['dinein', 'delivery'] &&
+          request.resource.data.orderSource in ['qr', 'domain', 'whatsapp']
+        ) || (
+          request.resource.data.status == 'pending' &&
+          request.resource.data.items is list &&
+          request.resource.data.items.size() > 0 &&
+          request.resource.data.totalAmount is number &&
+          request.resource.data.totalAmount >= 0 &&
+          request.resource.data.orderType in ['dinein', 'delivery'] &&
+          request.resource.data.orderSource in ['qr', 'domain', 'whatsapp'] &&
+          (
+            request.resource.data.orderType != 'dinein' || 
+            !('settings' in get(/databases/$(database)/documents/restaurants/$(restaurantId)).data) ||
+            !('ordering' in get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.settings) ||
+            !('qr' in get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.settings.ordering) ||
+            get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.settings.ordering.qr == true
+          )
+        );
+
+        // Restaurant owner, super admin, or temporary demo mode can update or delete.
+        allow update, delete: if isDemoRestaurant(restaurantId) || (request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin()));
+
+        // Waiter: can accept and transition order status
+        allow update: if isWaiter(restaurantId) &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['status', 'updatedAt', 'timeline']) &&
+          (
+            // Accept order (pending -> accepted)
+            (resource.data.status == 'pending' && request.resource.data.status == 'accepted') ||
+            // Start cooking (accepted -> preparing)
+            (resource.data.status == 'accepted' && request.resource.data.status == 'preparing') ||
+            // Transition preparing -> ready
+            (resource.data.status == 'preparing' && request.resource.data.status == 'ready') ||
+            // Complete or Serve order
+            (resource.data.status == 'ready' && (request.resource.data.status == 'served' || request.resource.data.status == 'completed')) ||
+            // Handover Delivery order (ready -> out_for_delivery)
+            (resource.data.status == 'ready' && request.resource.data.status == 'out_for_delivery') ||
+            // Complete Delivery order (out_for_delivery -> delivered)
+            (resource.data.status == 'out_for_delivery' && request.resource.data.status == 'delivered') ||
+            // Cancel active order
+            (resource.data.status in ['pending', 'accepted', 'preparing', 'ready', 'out_for_delivery'] && request.resource.data.status == 'cancelled')
+          );
+
+        // Customer updates: rating only
+        allow update: if request.auth != null &&
+          resource.data.customerId == request.auth.uid &&
+          resource.data.ratingSubmitted == false &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ratingSubmitted']) &&
+          request.resource.data.ratingSubmitted == true;
+      }
+      match /ratings/{ratingId} { 
+        allow read: if isDemoRestaurant(restaurantId) || (request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin())); 
+        allow create: if isDemoRestaurant(restaurantId) || (
+          request.auth != null &&
+          get(/databases/$(database)/documents/restaurants/$(restaurantId)/orders/$(request.resource.data.orderId)).data.customerId == request.auth.uid &&
+          get(/databases/$(database)/documents/restaurants/$(restaurantId)/orders/$(request.resource.data.orderId)).data.ratingSubmitted == false &&
+          request.resource.data.keys().hasOnly(['orderId', 'customerName', 'tableNumber', 'stars', 'comment', 'rewardClaimed', 'verified', 'createdAt']) &&
+          request.resource.data.orderId is string &&
+          request.resource.data.customerName is string &&
+          request.resource.data.customerName.size() <= 80 &&
+          request.resource.data.tableNumber is string &&
+          request.resource.data.tableNumber.size() <= 32 &&
+          request.resource.data.stars is int &&
+          request.resource.data.stars >= 1 &&
+          request.resource.data.stars <= 5 &&
+          request.resource.data.comment is string &&
+          request.resource.data.comment.size() <= 1000 &&
+          request.resource.data.rewardClaimed in ['discount', 'dessert', null] &&
+          request.resource.data.verified == false
+        );
+        allow update, delete: if isDemoRestaurant(restaurantId) || (request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin())); 
+      }
+
+      match /dailySnapshots/{dateStr} {
+        allow read, write: if isDemoRestaurant(restaurantId) || (request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin()));
+      }
+
+      match /analytics/{dateStr} {
+        allow read, write: if isDemoRestaurant(restaurantId) || (request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin()));
+      }
+
+      match /analyticsMonthly/{monthStr} {
+        allow read, write: if isDemoRestaurant(restaurantId) || (request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin()));
+      }
+
+      match /customers/{customerId} {
+        allow read, write: if request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin());
+      }
+
+      // ─── AI Menu Knowledge Base (embeddings) ────────────────────────────
+      // Written and queried only by Vercel serverless API via Admin SDK.
+      match /ai_knowledge/{chunkId} {
+        allow read: if request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin());
+        allow write: if false; // Admin SDK only
+      }
+    }
+
+    // ─── ScanMenu Product Knowledge Base (isolated from restaurants/*) ─────────
+    // Written and queried only by server-side ingestion / API via Admin SDK.
+    match /scanmenu_product_knowledge/{chunkId} {
+      allow read: if isSuperAdmin();
+      allow write: if false; // Admin SDK only
+    }
+
+    match /product_ai_meta/{docId} {
+      allow read: if isSuperAdmin();
+      allow write: if false; // Admin SDK only
+    }
+
+    // ─── WhatsApp Numbers routing table ───────────────────────────────────────
+    // Stores phoneNumberId → restaurantId mapping for multi-restaurant routing.
+    // Publicly readable by the server (Admin SDK bypasses rules).
+    match /whatsappNumbers/{phoneNumberId} {
+      allow read: if isSuperAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    // ─── WhatsApp session state (per restaurant) ──────────────────────────────
+    // Written only by the Express server via Admin SDK.
+    match /restaurants/{restaurantId}/whatsapp/sessions/customers/{phone} {
+      allow read: if request.auth != null &&
+        (isRestaurantOwner(restaurantId) || isSuperAdmin());
+      allow write: if false; // Admin SDK only
+    }
+
+    // ─── Customer profiles (global, keyed by phone) ───────────────────────────
+    // Written only by the Express server via Admin SDK.
+    match /customers/{phone} {
+      allow read: if isSuperAdmin();
+      allow write: if false; // Admin SDK only
+    }
+
+    // ─── WhatsApp notification retry queue ────────────────────────────────────
+    match /whatsappNotificationQueue/{docId} {
+      allow read, write: if false; // Admin SDK only
+    }
+
+    // ─── WhatsApp logs ────────────────────────────────────────────────────────
+    match /whatsappLogs/{docId} {
+      allow read: if isSuperAdmin();
+      allow write: if false; // Admin SDK only
+    }
+
+    match /{path=**}/orders/{orderId} {
+      allow read: if request.auth != null && (
+        isSuperAdmin() ||
+        resource.data.customerId == request.auth.uid
+      );
+    }
+
+    match /customers/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      
+      match /addresses/{addressId} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+  }
+}
