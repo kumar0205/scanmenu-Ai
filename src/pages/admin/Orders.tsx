@@ -283,7 +283,7 @@ export default function Orders() {
         ) : (
           <motion.div 
             layout
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch"
           >
             <AnimatePresence mode="popLayout">
               {sortedFiltered.map(order => (
@@ -294,6 +294,7 @@ export default function Orders() {
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ duration: 0.2 }}
+                  className="h-full"
                 >
                   <OrderCard 
                     order={order} 
@@ -530,15 +531,15 @@ function OrderCard({ order, allOrders, currency, onAdvance, onCancel, onShowDeta
   };
 
   return (
-    <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-5 flex flex-col gap-4 text-left shadow-sm dark:shadow-premium hover:border-premium-primary/20 transition duration-200">
+    <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-5 h-full flex flex-col gap-4 text-left shadow-sm dark:shadow-premium hover:border-premium-primary/20 transition duration-200">
       <div className="flex justify-between items-start gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <p className="text-slate-900 dark:text-premium-text font-bold text-sm whitespace-nowrap shrink-0 flex items-center gap-1">
+            <p className="admin-num text-[14px] font-semibold text-slate-900 dark:text-premium-text whitespace-nowrap shrink-0 flex items-center gap-1">
               <span>{order.orderType === 'delivery' ? '🚴' : '🍽️'}</span>
               <span>#{getOrderNumber()}</span>
               {order.orderType !== 'delivery' && !(order.isParcel || order.tableNumber === 'Takeaway') && (
-                <span className="text-slate-550 dark:text-premium-muted font-bold text-xs ml-1">· Table {order.tableNumber}</span>
+                <span className="admin-row-text text-slate-500 dark:text-premium-muted text-[13px] ml-1">· Table {order.tableNumber}</span>
               )}
             </p>
             {order.items.some(i => i.isExtra) && (
@@ -568,23 +569,23 @@ function OrderCard({ order, allOrders, currency, onAdvance, onCancel, onShowDeta
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0 select-none">
           <Badge variant={statusBadge(order.status)} className="shrink-0 whitespace-nowrap">{t(`orders.status.${order.status}`)}</Badge>
-          <span className="text-slate-500 dark:text-premium-muted text-[10px] shrink-0 whitespace-nowrap font-bold mt-1">{formatTimeAgo(order.createdAt)}</span>
+          <span className="admin-num text-[13px] font-normal text-slate-500 dark:text-premium-muted shrink-0 whitespace-nowrap mt-1">{formatTimeAgo(order.createdAt)}</span>
         </div>
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         {order.items.map((item, i) => (
-          <div key={i} className="flex items-center gap-2 text-xs">
+          <div key={i} className="flex items-center gap-2">
             <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${item.isVeg ? 'bg-[#22c55e]' : 'bg-premium-danger'}`} />
-            <span className="text-slate-650 dark:text-premium-muted flex-1 font-bold">
+            <span className="admin-row-text text-slate-700 dark:text-slate-200 flex-1">
               {item.qty}x {item.name}
               {item.isExtra && (
-                <span className="ml-1.5 px-1.5 py-0.5 rounded text-[8px] font-extrabold bg-premium-warning/15 text-premium-warning border border-premium-warning/30 uppercase tracking-wider">
+                <span className="admin-badge ml-1.5 px-1.5 py-0.5 rounded text-[11px] bg-premium-warning/15 text-premium-warning border border-premium-warning/30 uppercase tracking-wide">
                   Extra
                 </span>
               )}
             </span>
-            <span className="text-slate-600 dark:text-premium-muted font-extrabold font-mono">{currency}{item.price * item.qty}</span>
+            <span className="admin-num text-[13px] font-semibold text-slate-700 dark:text-slate-200 shrink-0">{currency}{item.price * item.qty}</span>
           </div>
         ))}
       </div>
@@ -594,19 +595,20 @@ function OrderCard({ order, allOrders, currency, onAdvance, onCancel, onShowDeta
           onClick={() => toast(`Request: "${order.note}"`, { icon: '💬', id: `note-${order.id}` })}
           className="bg-premium-warning/[0.04] border border-premium-warning/20 rounded-xl p-3 cursor-pointer hover:bg-premium-warning/[0.08] transition"
         >
-          <p className="text-premium-warning text-xs font-bold flex items-center gap-1.5">
-            <span>Special Request:</span>
-            <span className="text-slate-600 dark:text-premium-muted font-medium font-mono truncate">{order.note}</span>
+          <p className="text-premium-warning text-[13px] font-semibold flex items-center gap-1.5 min-w-0">
+            <span className="shrink-0 whitespace-nowrap">Special Request:</span>
+            <span className="admin-row-text text-[13px] text-slate-600 dark:text-premium-muted truncate min-w-0">{order.note}</span>
           </p>
         </div>
       )}
 
-      <div className="flex items-center justify-between border-t border-slate-100 dark:border-premium-border/40 pt-3 select-none">
-        <span className="text-slate-500 dark:text-premium-muted text-xs font-bold uppercase tracking-wider">{t('orders.total')}</span>
-        <span className="text-slate-900 dark:text-premium-text font-extrabold text-sm font-mono">{formatCurrency(order.totalAmount, currency)}</span>
-      </div>
+      <div className="mt-auto space-y-3 pt-1">
+        <div className="flex items-center justify-between border-t border-slate-100 dark:border-premium-border/40 pt-3 select-none">
+          <span className="text-slate-500 dark:text-premium-muted text-xs font-semibold uppercase tracking-wider">{t('orders.total')}</span>
+          <span className="admin-num text-[14px] font-semibold text-slate-900 dark:text-premium-text">{formatCurrency(order.totalAmount, currency)}</span>
+        </div>
 
-      <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-premium-border/40 select-none">
+        <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-premium-border/40 select-none">
         <Button 
           size="sm" 
           variant="outline" 
@@ -656,6 +658,7 @@ function OrderCard({ order, allOrders, currency, onAdvance, onCancel, onShowDeta
             Delivered
           </Button>
         )}
+        </div>
       </div>
     </div>
   );

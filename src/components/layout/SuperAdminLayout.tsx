@@ -43,7 +43,7 @@ export function SuperAdminLayout() {
   ];
 
   if (loading) {
-    return <div className="min-h-screen bg-gray-50 flex items-center justify-center">Loading...</div>;
+    return <div className="scanmenu-admin min-h-screen bg-gray-50 flex items-center justify-center">Loading...</div>;
   }
 
   if (!user || userRole !== 'superAdmin') {
@@ -51,7 +51,7 @@ export function SuperAdminLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex font-sans">
+    <div className="scanmenu-admin min-h-screen bg-gray-50 flex">
       {/* MOBILE OVERLAY */}
       {mobileMenuOpen && (
         <div 

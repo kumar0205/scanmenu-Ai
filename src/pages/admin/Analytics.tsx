@@ -438,7 +438,7 @@ function DayViewLayout({
             {/* Hourly Revenue Bar Chart */}
             <div className="lg:col-span-2 bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl p-5 shadow-xl">
               <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-premium-border pb-3">
-                <h3 className="font-semibold text-lg flex items-center gap-2">
+                <h3 className="admin-section-title flex items-center gap-2">
                   <BarChart2 className="w-5 h-5 text-[#3b82f6]" /> Hourly Revenue
                 </h3>
               </div>
@@ -458,7 +458,7 @@ function DayViewLayout({
             {/* Category Donut Chart */}
             <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl p-5 shadow-xl">
               <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-premium-border pb-3">
-                <h3 className="font-semibold text-lg flex items-center gap-2">
+                <h3 className="admin-section-title flex items-center gap-2">
                   <PieChartIcon className="w-5 h-5 text-[#3b82f6]" /> Category Sales
                 </h3>
                 <div className="flex bg-slate-100 dark:bg-[#1a1a1a] rounded-lg p-0.5 border border-slate-200 dark:border-premium-border">
@@ -507,7 +507,7 @@ function DayViewLayout({
             {/* Top Items Horizontal Bar Chart */}
             <div className="lg:col-span-2 bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl p-5 shadow-xl">
               <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-premium-border pb-3">
-                <h3 className="font-semibold text-lg flex items-center gap-2">
+                <h3 className="admin-section-title flex items-center gap-2">
                   <Award className="w-5 h-5 text-purple-400" /> Top 5 Selling Items
                 </h3>
                 <div className="flex bg-slate-100 dark:bg-[#1a1a1a] rounded-lg p-0.5 border border-slate-200 dark:border-premium-border">
@@ -538,7 +538,7 @@ function DayViewLayout({
 
             {/* Smart Insights Panel */}
             <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl p-5 shadow-xl flex flex-col">
-              <h3 className="font-semibold text-lg border-b border-slate-200 dark:border-premium-border pb-3 mb-4 flex items-center gap-2">
+              <h3 className="admin-section-title border-b border-slate-200 dark:border-premium-border pb-3 mb-4 flex items-center gap-2">
                 <FileText className="w-5 h-5 text-indigo-400" /> Smart Insights
               </h3>
               <div className="flex-1 space-y-3 overflow-y-auto max-h-[260px] scrollbar-none pr-1">
@@ -785,7 +785,7 @@ function WeekViewLayout({
             {/* Weekly Weekday Comparison Chart */}
             <div className="lg:col-span-2 bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl p-5 shadow-xl">
               <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-premium-border pb-3">
-                <h3 className="font-semibold text-lg flex items-center gap-2">
+                <h3 className="admin-section-title flex items-center gap-2">
                   <BarChart2 className="w-5 h-5 text-blue-400" /> Weekday Comparison (WoW)
                 </h3>
               </div>
@@ -806,7 +806,7 @@ function WeekViewLayout({
             {/* Category Donut Chart */}
             <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl p-5 shadow-xl">
               <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-premium-border pb-3">
-                <h3 className="font-semibold text-lg flex items-center gap-2">
+                <h3 className="admin-section-title flex items-center gap-2">
                   <PieChartIcon className="w-5 h-5 text-blue-400" /> Category Breakdown
                 </h3>
                 <div className="flex bg-slate-100 dark:bg-[#1a1a1a] rounded-lg p-0.5 border border-slate-200 dark:border-premium-border">
@@ -853,7 +853,7 @@ function WeekViewLayout({
             {/* Top Items Horizontal Bar Chart */}
             <div className="lg:col-span-2 bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl p-5 shadow-xl">
               <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-premium-border pb-3">
-                <h3 className="font-semibold text-lg flex items-center gap-2">
+                <h3 className="admin-section-title flex items-center gap-2">
                   <Award className="w-5 h-5 text-purple-400" /> Top 5 Selling Items
                 </h3>
                 <div className="flex bg-slate-100 dark:bg-[#1a1a1a] rounded-lg p-0.5 border border-slate-200 dark:border-premium-border">
@@ -884,7 +884,7 @@ function WeekViewLayout({
 
             {/* Smart Insights Panel */}
             <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl p-5 shadow-xl flex flex-col">
-              <h3 className="font-semibold text-lg border-b border-slate-200 dark:border-premium-border pb-3 mb-4 flex items-center gap-2">
+              <h3 className="admin-section-title border-b border-slate-200 dark:border-premium-border pb-3 mb-4 flex items-center gap-2">
                 <FileText className="w-5 h-5 text-indigo-400" /> Smart Insights
               </h3>
               <div className="flex-1 space-y-3 overflow-y-auto max-h-[260px] scrollbar-none pr-1">
@@ -1090,7 +1090,7 @@ function MonthViewLayout({
             {/* Daily Revenue Trend Area Chart */}
             <div className="lg:col-span-2 bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl p-5 shadow-xl">
               <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-premium-border pb-3">
-                <h3 className="font-semibold text-lg flex items-center gap-2">
+                <h3 className="admin-section-title flex items-center gap-2">
                   <BarChart2 className="w-5 h-5 text-[#3b82f6]" /> Daily Revenue Trend
                 </h3>
               </div>
@@ -1120,7 +1120,7 @@ function MonthViewLayout({
             {/* Weekday Averages Chart (Color-Coded Bars) */}
             <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl p-5 shadow-xl">
               <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-premium-border pb-3">
-                <h3 className="font-semibold text-lg flex items-center gap-2">
+                <h3 className="admin-section-title flex items-center gap-2">
                   <Activity className="w-5 h-5 text-indigo-400" /> Weekday Averages
                 </h3>
               </div>
@@ -1225,7 +1225,7 @@ function MonthViewLayout({
 
             {/* Smart Insights Panel */}
             <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl p-5 shadow-xl flex flex-col">
-              <h3 className="font-semibold text-lg border-b border-slate-200 dark:border-premium-border pb-3 mb-4 flex items-center gap-2">
+              <h3 className="admin-section-title border-b border-slate-200 dark:border-premium-border pb-3 mb-4 flex items-center gap-2">
                 <FileText className="w-5 h-5 text-indigo-400" /> Smart Insights
               </h3>
               <div className="flex-1 space-y-3 overflow-y-auto max-h-[200px] scrollbar-none pr-1">
@@ -1284,7 +1284,7 @@ function StatCard({ title, value, icon, subtitle }: { title: string; value: stri
           {icon}
         </div>
       </div>
-      <p className="text-slate-900 dark:text-premium-text text-2xl font-bold tracking-tight">{value}</p>
+      <p className="admin-kpi text-slate-900 dark:text-premium-text">{value}</p>
       {subtitle && <p className="text-slate-400 dark:text-premium-muted text-[10px] font-medium mt-1 leading-none">{subtitle}</p>}
     </div>
   );

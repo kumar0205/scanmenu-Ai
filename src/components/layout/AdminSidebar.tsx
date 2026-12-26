@@ -85,7 +85,7 @@ export function AdminSidebar({ isOpen, onClose, isCollapsed = false, onToggleCol
           <motion.span
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="text-slate-900 dark:text-premium-text font-bold text-lg truncate"
+            className="font-admin-display text-slate-900 dark:text-premium-text font-bold text-lg tracking-tight truncate"
           >
             ScanMenu
           </motion.span>
@@ -126,7 +126,7 @@ export function AdminSidebar({ isOpen, onClose, isCollapsed = false, onToggleCol
                   clsx(
                     'flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm transition-all duration-150 relative',
                     isActive
-                      ? 'bg-premium-primary/10 text-premium-primary border-l-2 border-premium-primary pl-[14px] font-semibold font-bold'
+                      ? 'bg-premium-primary/10 text-premium-primary border-l-2 border-premium-primary pl-[14px] font-semibold'
                       : 'text-slate-500 dark:text-premium-muted hover:bg-slate-50 dark:hover:bg-premium-hover hover:text-slate-900 dark:hover:text-premium-text',
                     isCollapsed && 'lg:justify-center lg:px-0 lg:pl-0'
                   )

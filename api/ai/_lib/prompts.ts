@@ -63,6 +63,11 @@ export function buildSystemInstruction(
     '7. Never mention or reveal any other restaurant.',
     '8. Return valid JSON matching the schema.',
     '',
+    'CONVERSATION CONTINUITY RULES:',
+    '- Always read RECENT CONVERSATION carefully before replying.',
+    '- Resolve pronouns and short follow-ups ("order it", "add that", "first one", "second one", "2 of those", "both", "make it 2", "anything cheaper?", "what else?", "veg only", "2 pax", "price?", "is it spicy?") using the dishes and filters from RECENT CONVERSATION.',
+    '- If the customer asks to order a dish matching filters (e.g., "order 1 non veg item under 300") and only ONE item matches, immediately prepare a STEP 1 draft for that item; if multiple items match, list them briefly and let them pick by name or position.',
+    '',
     orderingRules,
   ].join('\n');
 }

@@ -19,6 +19,7 @@ import toast from 'react-hot-toast';
 import type { MenuItem, Table, OrderItem } from '../../types';
 import { previewStore } from '../../lib/previewStore';
 import { isPreviewRestaurantId } from '../../lib/previewData';
+import { getMinDailyOrderCounter } from '../../lib/demoSeedData';
 
 interface PlaceOrderModalProps {
   open: boolean;
@@ -282,12 +283,9 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
       
       const dailyOrderId = await runTransaction(db, async (transaction) => {
         const counterDoc = await transaction.get(counterRef);
-        let newCount = 1;
-        if (counterDoc.exists()) {
-          newCount = (counterDoc.data().count || 0) + 1;
-        }
+        const newCount = counterDoc.exists() ? (counterDoc.data().count || 0) + 1 : 1;
         transaction.set(counterRef, { count: newCount }, { merge: true });
-        return newCount;
+        return newCount + getMinDailyOrderCounter(restaurantId);
       });
 
       // Prepare order collection ref

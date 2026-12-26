@@ -1,5 +1,7 @@
-import { motion } from 'framer-motion';
+import { useRef } from 'react';
+import { motion, useScroll, useTransform, useReducedMotion } from 'framer-motion';
 import { MessageCircle, MapPin, Wallet, BellRing } from 'lucide-react';
+import { EASE_OUT_EXPO, EASE_OUT_QUINT, SpotlightCard } from './motionPrimitives';
 
 const WHATSAPP_HIGHLIGHTS = [
   {
@@ -25,22 +27,39 @@ const WHATSAPP_HIGHLIGHTS = [
 ];
 
 export function WhatsAppOrderingSection() {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const prefersReduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start end', 'end start'],
+  });
+  const phoneY = useTransform(scrollYProgress, [0, 1], [24, -24]);
+
   return (
     <section
+      ref={sectionRef}
       id="whatsapp-ordering"
       className="scroll-mt-20 border-t border-[#E5E0D8] bg-[#F4F1EA]"
     >
       <div className="max-w-7xl mx-auto px-5 sm:px-8 py-20 lg:py-28">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
-          {/* Left Real Screenshot Frame */}
+          {/* Left Real Screenshot Frame with gentle scroll depth */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-5 flex justify-center order-2 lg:order-1"
+            style={prefersReduced ? undefined : { y: phoneY }}
+            className="lg:col-span-5 flex justify-center order-2 lg:order-1 will-change-transform"
           >
-            <div className="relative w-full max-w-[304px] rounded-[40px] bg-[#161513] p-[11px] border border-[#2E2B26] shadow-[0_32px_70px_-24px_rgba(22,21,19,0.42)]">
+            <motion.div
+              initial={{ opacity: 0, y: 24, scale: 0.97 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ duration: 0.62, ease: EASE_OUT_EXPO }}
+              whileHover={
+                prefersReduced
+                  ? undefined
+                  : { y: -6, transition: { duration: 0.3, ease: EASE_OUT_EXPO } }
+              }
+              className="relative w-full max-w-[304px] rounded-[40px] bg-[#161513] p-[11px] border border-[#2E2B26] shadow-[0_32px_70px_-24px_rgba(22,21,19,0.44)]"
+            >
               <div className="absolute top-[18px] left-1/2 -translate-x-1/2 w-20 h-[5px] rounded-full bg-[#2E2B26] z-10" />
               <div className="rounded-[30px] overflow-hidden bg-[#0E1621]">
                 <img
@@ -50,15 +69,15 @@ export function WhatsAppOrderingSection() {
                   className="w-full h-auto block"
                 />
               </div>
-            </div>
+            </motion.div>
           </motion.div>
 
           {/* Right Copy Column */}
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.56, ease: EASE_OUT_EXPO }}
             className="lg:col-span-7 space-y-7 text-left order-1 lg:order-2"
           >
             <div className="inline-flex items-center gap-2 rounded-full bg-[#EDE9FE] border border-[#C4B5FD] px-3.5 py-1.5">
@@ -77,23 +96,31 @@ export function WhatsAppOrderingSection() {
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
-              {WHATSAPP_HIGHLIGHTS.map((item) => {
+              {WHATSAPP_HIGHLIGHTS.map((item, idx) => {
                 const Icon = item.icon;
                 return (
-                  <div
+                  <motion.div
                     key={item.title}
-                    className="rounded-2xl bg-[#FFFFFF] border border-[#E2DCD2] p-5 space-y-2.5"
+                    initial={{ opacity: 0, y: 14 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ duration: 0.44, delay: idx * 0.06, ease: EASE_OUT_QUINT }}
                   >
-                    <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#5B21B6] flex items-center justify-center">
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <h3 className="font-heading text-[16px] font-bold text-[#161513]">
-                      {item.title}
-                    </h3>
-                    <p className="text-[13.5px] leading-relaxed text-[#57524B]">
-                      {item.desc}
-                    </p>
-                  </div>
+                    <SpotlightCard
+                      spotlightColor="rgba(124, 58, 237, 0.09)"
+                      className="group h-full rounded-2xl bg-[#FFFFFF] border border-[#E2DCD2] hover:border-[#C4B5FD] p-5 space-y-2.5 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_16px_34px_-22px_rgba(22,21,19,0.2)]"
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#5B21B6] flex items-center justify-center transition-transform duration-300 ease-out group-hover:scale-105 group-hover:-rotate-3">
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <h3 className="font-heading text-[16px] font-bold text-[#161513]">
+                        {item.title}
+                      </h3>
+                      <p className="text-[13.5px] leading-relaxed text-[#57524B]">
+                        {item.desc}
+                      </p>
+                    </SpotlightCard>
+                  </motion.div>
                 );
               })}
             </div>

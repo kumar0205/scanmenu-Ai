@@ -1,15 +1,25 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, QrCode, ClipboardList, BarChart2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  QrCode,
+  ClipboardList,
+  BarChart2,
+  CheckCircle2,
+  UtensilsCrossed,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import { doc, getDoc } from 'firebase/firestore';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { ScanMenuLogo } from '../components/ui/ScanMenuLogo';
-import { Button } from '../components/ui/Button';
 import { signIn, resetPassword, signOut } from '../firebase/auth';
 import { validateAndSignInStaff } from '../firebase/staffAuth';
 import { db } from '../firebase/config';
 import { useAuthContext } from '../context/AuthContext';
+import { EASE_OUT_EXPO, SpotlightCard } from '../components/landing/motionPrimitives';
 
 type RoleTab = 'owner' | 'waiter';
 
@@ -38,9 +48,9 @@ function MaskedRoleIcon({ src, label, active }: { src: string; label: string; ac
     <span
       role="img"
       aria-label={label}
-      className="w-5 h-5 inline-block shrink-0 transition-colors duration-150"
+      className="w-5 h-5 inline-block shrink-0 transition-colors duration-200"
       style={{
-        backgroundColor: active ? '#3B82F6' : '#94A3B8',
+        backgroundColor: active ? '#C4B5FD' : '#94A3B8',
         WebkitMaskImage: `url(${src})`,
         maskImage: `url(${src})`,
         WebkitMaskSize: 'contain',
@@ -57,8 +67,8 @@ function MaskedRoleIcon({ src, label, active }: { src: string; label: string; ac
 const HIGHLIGHTS = [
   {
     icon: QrCode,
-    title: 'QR & online ordering',
-    desc: 'Instant table menus and direct restaurant delivery orders.',
+    title: 'QR & WhatsApp ordering',
+    desc: 'Instant table menus and direct delivery orders in one queue.',
   },
   {
     icon: ClipboardList,
@@ -85,6 +95,7 @@ export default function Login() {
   const [ownerLoading, setOwnerLoading] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [ownerError, setOwnerError] = useState<string | null>(null);
+  const [ownerErrorKey, setOwnerErrorKey] = useState(0);
 
   // Waiter PIN credentials
   const [restaurantCode, setRestaurantCode] = useState('');
@@ -92,6 +103,7 @@ export default function Login() {
   const [showPin, setShowPin] = useState(false);
   const [staffLoading, setStaffLoading] = useState(false);
   const [staffError, setStaffError] = useState<string | null>(null);
+  const [staffErrorKey, setStaffErrorKey] = useState(0);
 
   useEffect(() => {
     if (!authLoading && user && !user.isAnonymous) {
@@ -102,6 +114,16 @@ export default function Login() {
       }
     }
   }, [user, userRole, authLoading, navigate]);
+
+  function setOwnerErr(msg: string) {
+    setOwnerError(msg);
+    setOwnerErrorKey((k) => k + 1);
+  }
+
+  function setStaffErr(msg: string) {
+    setStaffError(msg);
+    setStaffErrorKey((k) => k + 1);
+  }
 
   function handleTabChange(nextRole: RoleTab) {
     if (nextRole === role) return;
@@ -127,7 +149,7 @@ export default function Login() {
     const cleanPassword = password.trim();
 
     if (!cleanEmail || !cleanPassword) {
-      setOwnerError('Enter both your email and password.');
+      setOwnerErr('Enter both your email and password.');
       return;
     }
 
@@ -147,7 +169,7 @@ export default function Login() {
       if (userDocRole !== 'owner' && userDocRole !== 'admin') {
         await signOut();
         const message = 'This account is not registered as an owner.';
-        setOwnerError(message);
+        setOwnerErr(message);
         toast.error(message);
         return;
       }
@@ -160,7 +182,7 @@ export default function Login() {
         msg.includes('wrong-password') || msg.includes('invalid-credential')
           ? 'Invalid email or password. Please try again.'
           : msg;
-      setOwnerError(friendly);
+      setOwnerErr(friendly);
     } finally {
       setOwnerLoading(false);
     }
@@ -169,7 +191,7 @@ export default function Login() {
   async function handleResetPassword() {
     setOwnerError(null);
     if (!email.trim()) {
-      setOwnerError('Enter your email address above before requesting a reset link.');
+      setOwnerErr('Enter your email address above before requesting a reset link.');
       return;
     }
     setResetting(true);
@@ -178,7 +200,7 @@ export default function Login() {
       toast.success('Password reset email sent.');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to send reset email.';
-      setOwnerError(msg);
+      setOwnerErr(msg);
     } finally {
       setResetting(false);
     }
@@ -192,11 +214,11 @@ export default function Login() {
     const cleanPin = pin.trim();
 
     if (!slug) {
-      setStaffError('Enter your restaurant code.');
+      setStaffErr('Enter your restaurant code.');
       return;
     }
     if (cleanPin.length < 4) {
-      setStaffError('Enter a valid 4 to 8 digit PIN.');
+      setStaffErr('Enter a valid 4 to 8 digit PIN.');
       return;
     }
 
@@ -207,17 +229,17 @@ export default function Login() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Sign in failed';
       if (msg.includes('resource-exhausted')) {
-        setStaffError(msg);
+        setStaffErr(msg);
       } else if (msg.includes('permission-denied') || msg.includes('Invalid PIN')) {
-        setStaffError('Invalid PIN or restaurant code. Please try again.');
+        setStaffErr('Invalid PIN or restaurant code. Please try again.');
       } else if (msg.includes('not-found')) {
-        setStaffError(
+        setStaffErr(
           msg.includes('Restaurant')
             ? 'Restaurant code not found.'
             : 'Waiter access is not set up for this restaurant yet.'
         );
       } else {
-        setStaffError('Sign in failed. Please try again.');
+        setStaffErr('Sign in failed. Please try again.');
       }
     } finally {
       setStaffLoading(false);
@@ -227,332 +249,484 @@ export default function Login() {
   const activeRole = ROLES.find((r) => r.id === role)!;
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-[#F8FAFC] grid lg:grid-cols-12">
-      {/* Left Brand Panel (Desktop) */}
-      <aside className="hidden lg:flex lg:col-span-5 xl:col-span-5 flex-col justify-between bg-[#111827] border-r border-[#1E293B] p-10 xl:p-14">
-        <div>
-          <Link to="/" className="inline-flex items-center gap-3 group">
-            <ScanMenuLogo className="w-9 h-9 rounded-lg" />
-            <span className="text-lg font-bold tracking-tight text-[#F8FAFC]">ScanMenu</span>
-          </Link>
-        </div>
+    <MotionConfig reducedMotion="user">
+      <div className="scanmenu-admin min-h-screen bg-[#0B0F19] text-[#F8FAFC] grid lg:grid-cols-12 relative overflow-x-clip selection:bg-[#7C3AED]/30 selection:text-white">
+        {/* Left Brand & Live Preview Panel (Desktop) */}
+        <aside className="hidden lg:flex lg:col-span-5 xl:col-span-5 relative flex-col justify-between bg-[#0F1523] border-r border-[#1E293B] p-10 xl:p-12 overflow-hidden">
+          {/* Subtle architectural grid */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-[0.16]"
+            style={{
+              backgroundImage:
+                'linear-gradient(to right, #334155 1px, transparent 1px), linear-gradient(to bottom, #334155 1px, transparent 1px)',
+              backgroundSize: '56px 56px',
+              maskImage: 'radial-gradient(ellipse 85% 75% at 25% 35%, #000 10%, transparent 100%)',
+              WebkitMaskImage:
+                'radial-gradient(ellipse 85% 75% at 25% 35%, #000 10%, transparent 100%)',
+            }}
+          />
 
-        <div className="max-w-md space-y-10">
-          <div className="space-y-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#3B82F6]">
-              Restaurant Operations
-            </p>
-            <h1 className="text-3xl xl:text-4xl font-bold tracking-tight leading-[1.15] text-[#F8FAFC]">
-              One calm workspace for menus, tables, and live orders.
-            </h1>
-            <p className="text-sm leading-relaxed text-[#94A3B8]">
-              Sign in as a restaurant owner to manage your venue, or enter your waiter PIN to handle floor orders immediately.
-            </p>
+          {/* Ambient drifting glow */}
+          <div
+            aria-hidden="true"
+            className="sm-aura-drift pointer-events-none absolute -top-24 -left-24 w-[380px] h-[380px] rounded-full bg-[#7C3AED]/20 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-28 right-0 w-[300px] h-[300px] rounded-full bg-[#3B82F6]/12 blur-3xl"
+          />
+
+          <div className="relative z-10">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] rounded-xl"
+            >
+              <ScanMenuLogo className="w-9 h-9 rounded-lg shadow-lg transition-transform duration-300 ease-out group-hover:scale-[1.07] group-hover:-rotate-3" />
+              <span className="font-heading text-xl font-bold tracking-tight text-[#F8FAFC]">
+                ScanMenu
+              </span>
+            </Link>
           </div>
 
-          <div className="space-y-5 pt-2">
-            {HIGHLIGHTS.map(({ icon: Icon, title, desc }) => (
-              <div key={title} className="flex items-start gap-3.5">
-                <div className="w-9 h-9 rounded-lg bg-[#1E293B] border border-[#334155] flex items-center justify-center shrink-0 mt-0.5">
-                  <Icon className="w-4 h-4 text-[#3B82F6]" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-[#F8FAFC]">{title}</p>
-                  <p className="text-xs text-[#94A3B8] leading-relaxed mt-0.5">{desc}</p>
-                </div>
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: EASE_OUT_EXPO }}
+            className="relative z-10 max-w-md space-y-8 my-8"
+          >
+            <div className="space-y-4">
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#1E293B]/80 border border-[#334155] px-3 py-1">
+                <span className="relative flex h-2 w-2" aria-hidden="true">
+                  <span className="sm-pulse-ring absolute inset-0 rounded-full bg-[#34D399] text-[#34D399]" />
+                  <span className="relative h-2 w-2 rounded-full bg-[#34D399]" />
+                </span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#CBD5E1]">
+                  Restaurant Operations
+                </span>
               </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between pt-6 border-t border-[#1E293B]">
-          <span className="text-xs text-[#64748B]">Want to explore first?</span>
-          <Link
-            to="/admin/dashboard"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3B82F6] hover:text-[#60A5FA] transition-colors"
-          >
-            View Live Demo <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-      </aside>
-
-      {/* Right Sign-In Column */}
-      <main className="lg:col-span-7 xl:col-span-7 flex flex-col min-h-screen px-5 py-6 sm:px-8 sm:py-8">
-        {/* Top Utility Bar */}
-        <div className="flex items-center justify-between">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors py-1.5 pr-2"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Back to home
-          </Link>
-
-          <Link
-            to="/admin/dashboard"
-            className="lg:hidden inline-flex items-center gap-1 text-xs font-semibold text-[#3B82F6] hover:text-[#60A5FA] transition-colors"
-          >
-            Live Demo <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        {/* Centered Auth Form */}
-        <div className="flex-1 flex items-center justify-center py-8 sm:py-12">
-          <div className="w-full max-w-[420px]">
-            {/* Mobile Brand Header */}
-            <div className="flex items-center gap-2.5 mb-8 lg:hidden">
-              <ScanMenuLogo className="w-9 h-9 rounded-lg" />
-              <span className="text-lg font-bold tracking-tight text-[#F8FAFC]">ScanMenu</span>
-            </div>
-
-            <div className="mb-7">
-              <h2 className="text-2xl font-bold tracking-tight text-[#F8FAFC]">
-                Sign in to ScanMenu
-              </h2>
-              <p className="text-sm text-[#94A3B8] mt-1.5">
-                {activeRole.subtitle}
+              <h1 className="font-heading text-3xl xl:text-[38px] font-bold tracking-tight leading-[1.1] text-[#F8FAFC]">
+                One calm workspace for menus, tables, and live orders.
+              </h1>
+              <p className="text-[14.5px] leading-relaxed text-[#94A3B8]">
+                Sign in as a restaurant owner to manage your venue, or enter your waiter PIN to handle floor orders immediately.
               </p>
             </div>
 
-            {/* Segmented Role Switcher */}
-            <div
-              role="tablist"
-              aria-label="Sign in role"
-              className="grid grid-cols-2 gap-1.5 p-1.5 rounded-xl bg-[#111827] border border-[#1E293B] mb-6"
+            {/* Compact Live Workspace Snapshot Card */}
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.14, ease: EASE_OUT_EXPO }}
+              className="rounded-2xl bg-[#111827]/90 border border-[#273449] p-4 space-y-3 shadow-[0_24px_48px_-24px_rgba(0,0,0,0.6)]"
             >
-              {ROLES.map((item) => {
-                const isActive = role === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    id={`role-tab-${item.id}`}
-                    aria-selected={isActive}
-                    onClick={() => handleTabChange(item.id)}
-                    className={`relative flex items-center justify-center gap-2.5 h-11 rounded-lg text-sm font-semibold transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 ${
-                      isActive
-                        ? 'text-[#F8FAFC]'
-                        : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+              <div className="flex items-center justify-between border-b border-[#1E293B] pb-2.5">
+                <div className="flex items-center gap-2">
+                  <UtensilsCrossed className="w-3.5 h-3.5 text-[#A78BFA]" />
+                  <span className="text-xs font-bold text-[#F8FAFC]">Spice Restaurant</span>
+                </div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#34D399] bg-[#10B981]/10 border border-[#10B981]/25 px-2 py-0.5 rounded-full">
+                  Live Queue
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-[#0B0F19] border border-[#1E293B] px-3 py-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-7 h-7 rounded-lg bg-[#7C3AED]/20 border border-[#7C3AED]/30 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#C4B5FD]" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#F8FAFC] truncate">
+                      Order #04 · Table 02
+                    </p>
+                    <p className="text-[10.5px] text-[#94A3B8] truncate">
+                      Paneer Tikka, 2× Garlic Naan
+                    </p>
+                  </div>
+                </div>
+                <span className="text-xs font-bold text-[#F8FAFC] tabular-nums shrink-0">
+                  ₹370
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {[
+                  { label: 'T1', active: false },
+                  { label: 'T2', active: true },
+                  { label: 'T3', active: false },
+                  { label: 'T4', active: true },
+                  { label: 'VIP', active: false },
+                ].map((t) => (
+                  <div
+                    key={t.label}
+                    className={`rounded-lg py-1.5 text-center text-[10px] font-bold border ${
+                      t.active
+                        ? 'bg-[#7C3AED]/15 border-[#7C3AED]/45 text-[#C4B5FD]'
+                        : 'bg-[#0B0F19] border-[#1E293B] text-[#64748B]'
                     }`}
                   >
-                    {isActive && (
-                      <motion.span
-                        layoutId="login-role-indicator"
-                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                        className="absolute inset-0 rounded-lg bg-[#1E293B] border border-[#334155]"
-                      />
-                    )}
-                    <span className="relative z-10 flex items-center gap-2.5">
-                      <MaskedRoleIcon src={item.iconSrc} label={item.label} active={isActive} />
-                      <span>{item.label}</span>
-                    </span>
-                  </button>
-                );
-              })}
+                    {t.label}
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+
+            <div className="space-y-4">
+              {HIGHLIGHTS.map(({ icon: Icon, title, desc }, idx) => (
+                <motion.div
+                  key={title}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.45, delay: 0.2 + idx * 0.06, ease: EASE_OUT_EXPO }}
+                  className="group flex items-start gap-3.5"
+                >
+                  <div className="w-9 h-9 rounded-lg bg-[#161E31] border border-[#273449] group-hover:border-[#7C3AED]/60 flex items-center justify-center shrink-0 mt-0.5 transition-colors duration-200">
+                    <Icon className="w-4 h-4 text-[#A78BFA]" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[#F8FAFC]">{title}</p>
+                    <p className="text-xs text-[#94A3B8] leading-relaxed mt-0.5">{desc}</p>
+                  </div>
+                </motion.div>
+              ))}
             </div>
+          </motion.div>
 
-            {/* Form Container */}
-            <div className="bg-[#111827] border border-[#1E293B] rounded-2xl p-6 sm:p-7">
-              <AnimatePresence mode="wait" initial={false}>
-                {role === 'owner' ? (
-                  <motion.form
-                    key="owner-form"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                    onSubmit={handleOwnerSubmit}
-                    className="space-y-4"
-                    noValidate
-                  >
-                    {ownerError && (
-                      <div
-                        role="alert"
-                        className="rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/25 px-3.5 py-2.5 text-xs font-medium text-[#FCA5A5]"
-                      >
-                        {ownerError}
-                      </div>
-                    )}
+          <div className="relative z-10 flex items-center justify-between pt-6 border-t border-[#1E293B]">
+            <span className="text-xs text-[#64748B]">Want to explore first?</span>
+            <Link
+              to="/admin/dashboard"
+              className="group inline-flex items-center gap-1.5 text-xs font-bold text-[#C4B5FD] hover:text-white transition-colors"
+            >
+              <span>View Live Demo</span>
+              <ArrowRight className="w-3.5 h-3.5 sm-arrow" />
+            </Link>
+          </div>
+        </aside>
 
-                    <div className="flex flex-col gap-1.5">
-                      <label
-                        htmlFor="owner-email"
-                        className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider"
-                      >
-                        Email or Username
-                      </label>
-                      <input
-                        id="owner-email"
-                        type="text"
-                        placeholder="owner@restaurant.com"
-                        value={email}
-                        onChange={(e) => {
-                          setEmail(e.target.value);
-                          if (ownerError) setOwnerError(null);
-                        }}
-                        autoComplete="username"
-                        autoCapitalize="none"
-                        autoCorrect="off"
-                        required
-                        className="w-full h-[44px] bg-[#0B0F19] border border-[#334155] rounded-xl px-4 text-sm font-semibold text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 focus:border-[#3B82F6] transition-all duration-150"
-                      />
-                    </div>
+        {/* Right Sign-In Column */}
+        <main className="lg:col-span-7 xl:col-span-7 relative flex flex-col min-h-screen px-5 py-6 sm:px-8 sm:py-8 overflow-hidden">
+          {/* Subtle ambient radial light behind form */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full bg-[#7C3AED]/[0.09] blur-3xl"
+          />
 
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center justify-between">
+          {/* Top Utility Bar */}
+          <div className="relative z-10 flex items-center justify-between">
+            <Link
+              to="/"
+              className="sm-btn-secondary inline-flex items-center gap-1.5 text-xs font-semibold text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#1E293B]/60 border border-transparent hover:border-[#334155] rounded-lg transition-colors px-3 py-2 -ml-3"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to home
+            </Link>
+
+            <Link
+              to="/admin/dashboard"
+              className="group lg:hidden inline-flex items-center gap-1 text-xs font-bold text-[#C4B5FD] hover:text-white transition-colors"
+            >
+              <span>Live Demo</span>
+              <ArrowRight className="w-3.5 h-3.5 sm-arrow" />
+            </Link>
+          </div>
+
+          {/* Centered Auth Form */}
+          <div className="relative z-10 flex-1 flex items-center justify-center py-8 sm:py-12">
+            <motion.div
+              initial={{ opacity: 0, y: 20, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.56, ease: EASE_OUT_EXPO }}
+              className="w-full max-w-[440px]"
+            >
+              {/* Mobile Brand Header */}
+              <div className="flex items-center gap-2.5 mb-8 lg:hidden">
+                <ScanMenuLogo className="w-9 h-9 rounded-lg" />
+                <span className="font-heading text-xl font-bold tracking-tight text-[#F8FAFC]">
+                  ScanMenu
+                </span>
+              </div>
+
+              <div className="mb-7">
+                <h2 className="font-heading text-[28px] sm:text-3xl font-bold tracking-tight text-[#F8FAFC]">
+                  Sign in to ScanMenu
+                </h2>
+                <p className="text-sm text-[#94A3B8] mt-1.5">
+                  {activeRole.subtitle}
+                </p>
+              </div>
+
+              {/* Segmented Role Switcher */}
+              <div
+                role="tablist"
+                aria-label="Sign in role"
+                className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-[#111827] border border-[#1E293B] mb-5"
+              >
+                {ROLES.map((item) => {
+                  const isActive = role === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      id={`role-tab-${item.id}`}
+                      aria-selected={isActive}
+                      onClick={() => handleTabChange(item.id)}
+                      className={`relative flex items-center justify-center gap-2.5 h-11 rounded-xl text-sm font-semibold transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]/60 active:scale-[0.98] ${
+                        isActive
+                          ? 'text-[#F8FAFC]'
+                          : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="login-role-indicator"
+                          transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
+                          className="absolute inset-0 rounded-xl bg-[#1E293B] border border-[#334155] shadow-sm"
+                        />
+                      )}
+                      <span className="relative z-10 flex items-center gap-2.5">
+                        <MaskedRoleIcon src={item.iconSrc} label={item.label} active={isActive} />
+                        <span>{item.label}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Form Container with subtle cursor spotlight */}
+              <SpotlightCard
+                spotlightColor="rgba(124, 58, 237, 0.14)"
+                className="bg-[#111827]/95 border border-[#243044] rounded-3xl p-6 sm:p-8 shadow-[0_28px_64px_-24px_rgba(0,0,0,0.68)]"
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  {role === 'owner' ? (
+                    <motion.form
+                      key="owner-form"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                      onSubmit={handleOwnerSubmit}
+                      className="space-y-4"
+                      noValidate
+                    >
+                      {ownerError && (
+                        <div
+                          key={ownerErrorKey}
+                          role="alert"
+                          className="sm-shake rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/30 px-3.5 py-2.5 text-xs font-medium text-[#FCA5A5]"
+                        >
+                          {ownerError}
+                        </div>
+                      )}
+
+                      <div className="flex flex-col gap-1.5">
                         <label
-                          htmlFor="owner-password"
+                          htmlFor="owner-email"
                           className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider"
                         >
-                          Password
+                          Email or Username
                         </label>
-                        <button
-                          type="button"
-                          onClick={handleResetPassword}
-                          disabled={resetting}
-                          className="text-xs font-medium text-[#3B82F6] hover:text-[#60A5FA] disabled:opacity-50 transition-colors"
-                        >
-                          {resetting ? 'Sending...' : 'Forgot password?'}
-                        </button>
-                      </div>
-                      <div className="relative">
                         <input
-                          id="owner-password"
-                          type={showPassword ? 'text' : 'password'}
-                          placeholder="Enter your password"
-                          value={password}
+                          id="owner-email"
+                          type="text"
+                          placeholder="owner@restaurant.com"
+                          value={email}
                           onChange={(e) => {
-                            setPassword(e.target.value);
+                            setEmail(e.target.value);
                             if (ownerError) setOwnerError(null);
                           }}
-                          autoComplete="current-password"
+                          autoComplete="username"
+                          autoCapitalize="none"
+                          autoCorrect="off"
                           required
-                          className="w-full h-[44px] bg-[#0B0F19] border border-[#334155] rounded-xl pl-4 pr-11 text-sm font-semibold text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 focus:border-[#3B82F6] transition-all duration-150"
+                          className="w-full h-[46px] bg-[#0B0F19] border border-[#2C3A50] rounded-xl px-4 text-sm font-medium text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:ring-4 focus:ring-[#7C3AED]/20 focus:border-[#8B5CF6] transition-all duration-200"
                         />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((v) => !v)}
-                          aria-label={showPassword ? 'Hide password' : 'Show password'}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-[#64748B] hover:text-[#F8FAFC] transition-colors"
-                        >
-                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
                       </div>
-                    </div>
 
-                    <Button
-                      type="submit"
-                      fullWidth
-                      loading={ownerLoading}
-                      size="lg"
-                      className="mt-2 !bg-[#3B82F6] hover:!bg-[#2563EB] !text-white !h-12"
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between">
+                          <label
+                            htmlFor="owner-password"
+                            className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider"
+                          >
+                            Password
+                          </label>
+                          <button
+                            type="button"
+                            onClick={handleResetPassword}
+                            disabled={resetting}
+                            className="text-xs font-semibold text-[#A78BFA] hover:text-[#C4B5FD] disabled:opacity-50 transition-colors"
+                          >
+                            {resetting ? 'Sending...' : 'Forgot password?'}
+                          </button>
+                        </div>
+                        <div className="relative">
+                          <input
+                            id="owner-password"
+                            type={showPassword ? 'text' : 'password'}
+                            placeholder="Enter your password"
+                            value={password}
+                            onChange={(e) => {
+                              setPassword(e.target.value);
+                              if (ownerError) setOwnerError(null);
+                            }}
+                            autoComplete="current-password"
+                            required
+                            className="w-full h-[46px] bg-[#0B0F19] border border-[#2C3A50] rounded-xl pl-4 pr-11 text-sm font-medium text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:ring-4 focus:ring-[#7C3AED]/20 focus:border-[#8B5CF6] transition-all duration-200"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((v) => !v)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-[#64748B] hover:text-[#F8FAFC] hover:bg-[#1E293B] transition-colors"
+                          >
+                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={ownerLoading}
+                        className="sm-btn-primary mt-2 w-full h-12 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-60 disabled:cursor-not-allowed text-[#FAFAF8] text-sm font-bold inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_rgba(124,58,237,0.52)]"
+                      >
+                        {ownerLoading ? (
+                          <span className="inline-flex items-center gap-2">
+                            <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            <span>Signing in...</span>
+                          </span>
+                        ) : (
+                          <>
+                            <span>Sign In as Owner</span>
+                            <ArrowRight className="w-4 h-4 sm-arrow" />
+                          </>
+                        )}
+                      </button>
+                    </motion.form>
+                  ) : (
+                    <motion.form
+                      key="waiter-form"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                      onSubmit={handleWaiterSubmit}
+                      className="space-y-4"
+                      noValidate
                     >
-                      Sign In as Owner
-                    </Button>
-                  </motion.form>
-                ) : (
-                  <motion.form
-                    key="waiter-form"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                    onSubmit={handleWaiterSubmit}
-                    className="space-y-4"
-                    noValidate
-                  >
-                    {staffError && (
-                      <div
-                        role="alert"
-                        className="rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/25 px-3.5 py-2.5 text-xs font-medium text-[#FCA5A5]"
-                      >
-                        {staffError}
-                      </div>
-                    )}
+                      {staffError && (
+                        <div
+                          key={staffErrorKey}
+                          role="alert"
+                          className="sm-shake rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/30 px-3.5 py-2.5 text-xs font-medium text-[#FCA5A5]"
+                        >
+                          {staffError}
+                        </div>
+                      )}
 
-                    <div className="flex flex-col gap-1.5">
-                      <label
-                        htmlFor="waiter-restaurant-code"
-                        className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider"
-                      >
-                        Restaurant Code
-                      </label>
-                      <input
-                        id="waiter-restaurant-code"
-                        type="text"
-                        placeholder="e.g. aaha001"
-                        value={restaurantCode}
-                        onChange={(e) => {
-                          setRestaurantCode(e.target.value);
-                          if (staffError) setStaffError(null);
-                        }}
-                        autoCapitalize="none"
-                        autoCorrect="off"
-                        required
-                        className="w-full h-[44px] bg-[#0B0F19] border border-[#334155] rounded-xl px-4 text-sm font-semibold text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 focus:border-[#3B82F6] transition-all duration-150"
-                      />
-                    </div>
-
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-col gap-1.5">
                         <label
-                          htmlFor="waiter-pin"
+                          htmlFor="waiter-restaurant-code"
                           className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider"
                         >
-                          Waiter PIN
+                          Restaurant Code
                         </label>
-                        <span className="text-[11px] font-medium text-[#64748B]">
-                          4 to 8 digits
-                        </span>
-                      </div>
-                      <div className="relative">
                         <input
-                          id="waiter-pin"
-                          type={showPin ? 'text' : 'password'}
-                          inputMode="numeric"
-                          pattern="\d{4,8}"
-                          maxLength={8}
-                          placeholder="Enter PIN"
-                          value={pin}
+                          id="waiter-restaurant-code"
+                          type="text"
+                          placeholder="e.g. aaha001"
+                          value={restaurantCode}
                           onChange={(e) => {
-                            setPin(e.target.value.replace(/\D/g, ''));
+                            setRestaurantCode(e.target.value);
                             if (staffError) setStaffError(null);
                           }}
+                          autoCapitalize="none"
+                          autoCorrect="off"
                           required
-                          className="w-full h-[44px] bg-[#0B0F19] border border-[#334155] rounded-xl pl-4 pr-11 text-sm font-semibold tracking-widest text-[#F8FAFC] placeholder-[#64748B] placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/40 focus:border-[#3B82F6] transition-all duration-150"
+                          className="w-full h-[46px] bg-[#0B0F19] border border-[#2C3A50] rounded-xl px-4 text-sm font-medium text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:ring-4 focus:ring-[#7C3AED]/20 focus:border-[#8B5CF6] transition-all duration-200"
                         />
-                        <button
-                          type="button"
-                          onClick={() => setShowPin((v) => !v)}
-                          aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-[#64748B] hover:text-[#F8FAFC] transition-colors"
-                        >
-                          {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
                       </div>
-                    </div>
 
-                    <Button
-                      type="submit"
-                      fullWidth
-                      loading={staffLoading}
-                      size="lg"
-                      className="mt-2 !bg-[#3B82F6] hover:!bg-[#2563EB] !text-white !h-12"
-                    >
-                      Enter Orders
-                    </Button>
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between">
+                          <label
+                            htmlFor="waiter-pin"
+                            className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider"
+                          >
+                            Waiter PIN
+                          </label>
+                          <span className="text-[11px] font-medium text-[#64748B]">
+                            4 to 8 digits
+                          </span>
+                        </div>
+                        <div className="relative">
+                          <input
+                            id="waiter-pin"
+                            type={showPin ? 'text' : 'password'}
+                            inputMode="numeric"
+                            pattern="\d{4,8}"
+                            maxLength={8}
+                            placeholder="Enter PIN"
+                            value={pin}
+                            onChange={(e) => {
+                              setPin(e.target.value.replace(/\D/g, ''));
+                              if (staffError) setStaffError(null);
+                            }}
+                            required
+                            className="w-full h-[46px] bg-[#0B0F19] border border-[#2C3A50] rounded-xl pl-4 pr-11 text-sm font-semibold tracking-widest text-[#F8FAFC] placeholder-[#64748B] placeholder:tracking-normal focus:outline-none focus:ring-4 focus:ring-[#7C3AED]/20 focus:border-[#8B5CF6] transition-all duration-200"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPin((v) => !v)}
+                            aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-[#64748B] hover:text-[#F8FAFC] hover:bg-[#1E293B] transition-colors"
+                          >
+                            {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      </div>
 
-                    <p className="text-xs text-[#64748B] text-center pt-1">
-                      Need a PIN? Ask your restaurant owner to set one in Settings.
-                    </p>
-                  </motion.form>
-                )}
-              </AnimatePresence>
-            </div>
+                      <button
+                        type="submit"
+                        disabled={staffLoading}
+                        className="sm-btn-primary mt-2 w-full h-12 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-60 disabled:cursor-not-allowed text-[#FAFAF8] text-sm font-bold inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_rgba(124,58,237,0.52)]"
+                      >
+                        {staffLoading ? (
+                          <span className="inline-flex items-center gap-2">
+                            <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            <span>Verifying PIN...</span>
+                          </span>
+                        ) : (
+                          <>
+                            <span>Enter Orders</span>
+                            <ArrowRight className="w-4 h-4 sm-arrow" />
+                          </>
+                        )}
+                      </button>
+
+                      <p className="text-xs text-[#64748B] text-center pt-1">
+                        Need a PIN? Ask your restaurant owner to set one in Settings.
+                      </p>
+                    </motion.form>
+                  )}
+                </AnimatePresence>
+              </SpotlightCard>
+
+              {/* Bottom quick demo helper */}
+              <div className="mt-6 flex items-center justify-center gap-2 text-xs text-[#64748B]">
+                <span>Just looking around?</span>
+                <Link
+                  to="/admin/dashboard"
+                  className="group sm-underline-link font-semibold text-[#C4B5FD] hover:text-white gap-1 transition-colors"
+                >
+                  <span>Try the interactive demo</span>
+                  <ArrowRight className="w-3 h-3 sm-arrow" />
+                </Link>
+              </div>
+            </motion.div>
           </div>
-        </div>
-      </main>
-    </div>
+        </main>
+      </div>
+    </MotionConfig>
   );
 }

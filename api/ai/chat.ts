@@ -228,7 +228,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           typeof t.text === 'string' &&
           t.text.trim().length > 0
       )
-      .slice(-6)
+      .slice(-12)
       .map((t) => ({ role: t.role, text: t.text.trim().slice(0, 600) }));
 
     const historyText =

@@ -193,25 +193,6 @@ function buildTodayOrders(todayStr) {
         ['spice-item-9', 'Garlic Butter Naan', 65, 2, true, 'cat-breads', 'Indian Breads'],
       ]),
     },
-    {
-      id: 'demo-order-06',
-      dailyOrderId: 6,
-      customerName: 'Arjun Mehta',
-      tableId: 'spice-t-vip',
-      tableNumber: 'VIP',
-      status: 'served',
-      orderType: 'dinein',
-      orderSource: 'qr',
-      note: 'Birthday table',
-      ratingSubmitted: false,
-      mins: 95,
-      items: createOrderItems([
-        ['spice-item-4', 'Butter Chicken', 340, 2, false, 'cat-mains', 'Main Course'],
-        ['spice-item-5', 'Paneer Butter Masala', 270, 1, true, 'cat-mains', 'Main Course'],
-        ['spice-item-9', 'Garlic Butter Naan', 65, 4, true, 'cat-breads', 'Indian Breads'],
-        ['spice-item-14', 'Double Ka Meetha', 120, 2, true, 'cat-desserts', 'Desserts', true],
-      ]),
-    }
   ];
 
   return raw.map((o) => {
@@ -684,8 +665,8 @@ async function main() {
     batch.set(restRef.collection('orders').doc(id), data);
   }
 
-  // Daily counter
-  batch.set(restRef.collection('dailyCounters').doc(todayStr), { count: todayOrders.length });
+  // Daily counter (tracks live non-demo orders; preview UI offsets by +5 static demo orders)
+  batch.set(restRef.collection('dailyCounters').doc(todayStr), { count: 0 });
 
   // Dashboard snapshot
   batch.set(restRef.collection('dailySnapshots').doc(todayStr), snapshot);

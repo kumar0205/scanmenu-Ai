@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Database, ShieldCheck, MessageSquareText, ShoppingBag, UtensilsCrossed } from 'lucide-react';
 import { AI_LOGO_PATH } from './landingData';
+import { EASE_OUT_EXPO, EASE_OUT_QUINT } from './motionPrimitives';
 
 interface DemoQa {
   id: string;
@@ -77,16 +78,22 @@ export function AiAssistantSection() {
   return (
     <section
       id="ai-assistant"
-      className="scroll-mt-20 bg-[#0B0F19] text-[#F8FAFC] border-t border-[#1E293B]"
+      className="relative overflow-x-clip scroll-mt-20 bg-[#0B0F19] text-[#F8FAFC] border-t border-[#1E293B]"
     >
-      <div className="max-w-7xl mx-auto px-5 sm:px-8 py-20 lg:py-28">
+      {/* Subtle drifting violet atmospheric glow */}
+      <div
+        aria-hidden="true"
+        className="sm-aura-drift pointer-events-none absolute -right-24 top-1/4 w-[460px] h-[460px] rounded-full bg-[#7C3AED]/15 blur-3xl"
+      />
+
+      <div className="relative max-w-7xl mx-auto px-5 sm:px-8 py-20 lg:py-28">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
           {/* Left Explanation Column */}
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.56, ease: EASE_OUT_EXPO }}
             className="lg:col-span-6 space-y-7"
           >
             <div className="inline-flex items-center gap-2.5 rounded-full bg-[#1E293B] border border-[#334155] px-3.5 py-1.5">
@@ -109,11 +116,18 @@ export function AiAssistantSection() {
             </p>
 
             <div className="space-y-5 pt-2">
-              {AI_PILLARS.map((pillar) => {
+              {AI_PILLARS.map((pillar, idx) => {
                 const Icon = pillar.icon;
                 return (
-                  <div key={pillar.title} className="flex items-start gap-3.5">
-                    <div className="w-9 h-9 rounded-lg bg-[#161F33] border border-[#2A3750] flex items-center justify-center shrink-0 mt-0.5">
+                  <motion.div
+                    key={pillar.title}
+                    initial={{ opacity: 0, x: -12 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ duration: 0.46, delay: idx * 0.08, ease: EASE_OUT_QUINT }}
+                    className="group flex items-start gap-3.5"
+                  >
+                    <div className="w-9 h-9 rounded-lg bg-[#161F33] border border-[#2A3750] group-hover:border-[#7C3AED]/70 flex items-center justify-center shrink-0 mt-0.5 transition-all duration-250 group-hover:scale-105">
                       <Icon className="w-4 h-4 text-[#C4B5FD]" />
                     </div>
                     <div>
@@ -124,7 +138,7 @@ export function AiAssistantSection() {
                         {pillar.desc}
                       </p>
                     </div>
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>
@@ -132,14 +146,14 @@ export function AiAssistantSection() {
 
           {/* Right Interactive Chat Mockup matching real AiMenuAssistant.tsx */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, y: 24, scale: 0.985 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
             viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.62, ease: EASE_OUT_EXPO }}
             className="lg:col-span-6"
           >
-            <div className="rounded-3xl bg-[#111827] border border-[#273449] p-4 sm:p-6 shadow-2xl">
-              {/* Simulated Assistant Sheet (faithful to real light stone + amber UI) */}
+            <div className="rounded-3xl bg-[#111827] border border-[#273449] p-4 sm:p-6 shadow-[0_32px_70px_-24px_rgba(0,0,0,0.65)]">
+              {/* Simulated Assistant Sheet (faithful to real light stone + violet UI) */}
               <div className="rounded-2xl bg-[#FAFAF8] text-[#1C1917] overflow-hidden border border-[#E7E3DC]">
                 {/* Header */}
                 <div className="bg-[#1C1917] text-[#FAFAF8] px-4 py-3.5 flex items-center justify-between">
@@ -156,7 +170,11 @@ export function AiAssistantSection() {
                       </p>
                     </div>
                   </div>
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#C4B5FD] bg-[#2E2A26] px-2.5 py-1 rounded-full">
+                  <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#C4B5FD] bg-[#2E2A26] px-2.5 py-1 rounded-full">
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="sm-pulse-ring absolute inset-0 rounded-full bg-[#34D399] text-[#34D399]" />
+                      <span className="relative h-1.5 w-1.5 rounded-full bg-[#34D399]" />
+                    </span>
                     Sample Preview
                   </span>
                 </div>
@@ -166,21 +184,26 @@ export function AiAssistantSection() {
                   <AnimatePresence mode="wait">
                     <motion.div
                       key={current.id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      initial={{ opacity: 0, y: 12, scale: 0.99 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -8, scale: 0.99 }}
+                      transition={{ duration: 0.26, ease: EASE_OUT_EXPO }}
                       className="space-y-3.5"
                     >
                       {/* Customer bubble */}
                       <div className="flex justify-end">
-                        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#1C1917] text-[#FAFAF8] px-3.5 py-2.5 text-[13px] font-medium">
+                        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#1C1917] text-[#FAFAF8] px-3.5 py-2.5 text-[13px] font-medium shadow-sm">
                           {current.question}
                         </div>
                       </div>
 
                       {/* Assistant reply */}
-                      <div className="flex justify-start">
+                      <motion.div
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.28, delay: 0.08, ease: EASE_OUT_EXPO }}
+                        className="flex justify-start"
+                      >
                         <div className="max-w-[92%] rounded-2xl rounded-bl-sm bg-[#FFFFFF] border border-[#E5E0D8] px-4 py-3 text-[13px] leading-relaxed text-[#44403C] space-y-1.5 shadow-sm">
                           {current.replyLines.map((line, i) => (
                             <p key={i} className={line.startsWith('•') ? 'pl-1 text-[#292524] font-medium' : ''}>
@@ -230,7 +253,7 @@ export function AiAssistantSection() {
                             </p>
                           )}
                         </div>
-                      </div>
+                      </motion.div>
                     </motion.div>
                   </AnimatePresence>
                 </div>
@@ -248,10 +271,10 @@ export function AiAssistantSection() {
                           key={item.id}
                           type="button"
                           onClick={() => setSelectedId(item.id)}
-                          className={`text-left text-[11.5px] font-semibold px-3 py-1.5 rounded-full border transition-colors ${
+                          className={`sm-btn-secondary text-left text-[11.5px] font-semibold px-3 py-1.5 rounded-full border active:scale-95 ${
                             active
-                              ? 'bg-[#1C1917] border-[#1C1917] text-[#FAFAF8]'
-                              : 'bg-[#FFFFFF] border-[#DDD7CB] text-[#403C36] hover:border-[#7C3AED]'
+                              ? 'bg-[#1C1917] border-[#1C1917] text-[#FAFAF8] shadow-sm'
+                              : 'bg-[#FFFFFF] border-[#DDD7CB] text-[#403C36] hover:border-[#7C3AED] hover:text-[#161513]'
                           }`}
                         >
                           {item.question}

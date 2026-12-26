@@ -42,6 +42,12 @@ function getDateList(startDate: string, endDate: string, maxDays = 31): string[]
   return dates;
 }
 
+const DEMO_ANCHOR_MS = Date.now();
+
+function getTodayISTLocal(): string {
+  return new Date(Date.now() + 330 * 60000).toISOString().split('T')[0];
+}
+
 interface StaticOrderTemplate {
   key: string;
   dailyOrderId: number;
@@ -60,6 +66,7 @@ interface StaticOrderTemplate {
   ratingSubmitted: boolean;
   hour: number;
   minute: number;
+  minsAgo: number;
   items: OrderItem[];
 }
 
@@ -77,6 +84,7 @@ const STATIC_ORDER_TEMPLATES: StaticOrderTemplate[] = [
     ratingSubmitted: true,
     hour: 11,
     minute: 15,
+    minsAgo: 150,
     items: makeItems([
       ['spice-item-5', 'Paneer Butter Masala', 270, 1, true, 'cat-mains', 'Main Course'],
       ['spice-item-9', 'Garlic Butter Naan', 65, 3, true, 'cat-breads', 'Indian Breads'],
@@ -96,6 +104,7 @@ const STATIC_ORDER_TEMPLATES: StaticOrderTemplate[] = [
     ratingSubmitted: true,
     hour: 12,
     minute: 5,
+    minsAgo: 115,
     items: makeItems([
       ['spice-item-7-combo-2p', 'Hyderabadi Chicken Dum Biryani (2 Persons)', 580, 1, false, 'cat-biryani', 'Biryani & Rice'],
       ['spice-item-2', 'Chicken 65', 280, 1, false, 'cat-starters', 'Starters'],
@@ -129,6 +138,7 @@ const STATIC_ORDER_TEMPLATES: StaticOrderTemplate[] = [
     ratingSubmitted: true,
     hour: 12,
     minute: 35,
+    minsAgo: 85,
     items: makeItems([
       ['spice-item-4', 'Butter Chicken', 340, 1, false, 'cat-mains', 'Main Course'],
       ['spice-item-8', 'Veg Dum Biryani', 250, 1, true, 'cat-biryani', 'Biryani & Rice'],
@@ -148,6 +158,7 @@ const STATIC_ORDER_TEMPLATES: StaticOrderTemplate[] = [
     ratingSubmitted: true,
     hour: 13,
     minute: 10,
+    minsAgo: 55,
     items: makeItems([
       ['spice-item-7-combo-4p', 'Hyderabadi Chicken Dum Biryani (4 Persons)', 1090, 1, false, 'cat-biryani', 'Biryani & Rice'],
       ['spice-item-1', 'Paneer Tikka', 240, 1, true, 'cat-starters', 'Starters'],
@@ -180,253 +191,56 @@ const STATIC_ORDER_TEMPLATES: StaticOrderTemplate[] = [
     ratingSubmitted: false,
     hour: 13,
     minute: 45,
+    minsAgo: 35,
     items: makeItems([
       ['spice-item-1', 'Paneer Tikka', 240, 1, true, 'cat-starters', 'Starters'],
       ['spice-item-6', 'Dal Tadka', 210, 1, true, 'cat-mains', 'Main Course'],
       ['spice-item-9', 'Garlic Butter Naan', 65, 2, true, 'cat-breads', 'Indian Breads'],
-    ]),
-  },
-  {
-    key: '06',
-    dailyOrderId: 6,
-    customerName: 'Arjun Mehta',
-    tableId: 'spice-t-vip',
-    tableNumber: 'VIP',
-    status: 'served',
-    orderType: 'dinein',
-    orderSource: 'qr',
-    note: 'Birthday table',
-    ratingSubmitted: false,
-    hour: 14,
-    minute: 20,
-    items: makeItems([
-      ['spice-item-4', 'Butter Chicken', 340, 2, false, 'cat-mains', 'Main Course'],
-      ['spice-item-5', 'Paneer Butter Masala', 270, 1, true, 'cat-mains', 'Main Course'],
-      ['spice-item-9', 'Garlic Butter Naan', 65, 4, true, 'cat-breads', 'Indian Breads'],
-      ['spice-item-14', 'Double Ka Meetha', 120, 2, true, 'cat-desserts', 'Desserts', true],
-    ]),
-  },
-  {
-    key: '07',
-    dailyOrderId: 7,
-    customerName: 'Deepika V.',
-    tableId: 'spice-t-6',
-    tableNumber: '6',
-    status: 'completed',
-    orderType: 'dinein',
-    orderSource: 'qr',
-    note: '',
-    ratingSubmitted: false,
-    hour: 15,
-    minute: 0,
-    items: makeItems([
-      ['spice-item-3', 'Crispy Corn Pepper', 180, 1, true, 'cat-starters', 'Starters'],
-      ['spice-item-8', 'Veg Dum Biryani', 250, 1, true, 'cat-biryani', 'Biryani & Rice'],
-      ['spice-item-12', 'Fresh Lime Mint Cooler', 85, 1, true, 'cat-beverages', 'Beverages'],
-    ]),
-  },
-  {
-    key: '08',
-    dailyOrderId: 8,
-    customerName: 'Suresh Babu',
-    tableId: 'spice-t-1',
-    tableNumber: '1',
-    status: 'served',
-    orderType: 'dinein',
-    orderSource: 'qr',
-    note: 'Mild spice for kids',
-    ratingSubmitted: false,
-    hour: 18,
-    minute: 30,
-    items: makeItems([
-      ['spice-item-6', 'Dal Tadka', 210, 1, true, 'cat-mains', 'Main Course'],
-      ['spice-item-10', 'Tandoori Roti', 40, 4, true, 'cat-breads', 'Indian Breads'],
-      ['spice-item-13', 'Gulab Jamun (2 Pcs)', 90, 2, true, 'cat-desserts', 'Desserts', true],
-    ]),
-  },
-  {
-    key: '09',
-    dailyOrderId: 9,
-    customerName: 'Harsha K.',
-    customerPhone: '9866009988',
-    tableId: 'Delivery',
-    tableNumber: 'Delivery',
-    status: 'out_for_delivery',
-    orderType: 'delivery',
-    orderSource: 'domain',
-    deliveryFee: 40,
-    platformFee: 5,
-    address: {
-      id: 'addr-demo-3',
-      title: 'Home',
-      name: 'Harsha K.',
-      phone: '9866009988',
-      address: 'H.No 8-2, Kavuri Hills',
-      street: 'Madhapur Main Road',
-      town: 'Madhapur',
-      pincode: '500081',
-    },
-    note: 'Call on arrival',
-    ratingSubmitted: false,
-    hour: 19,
-    minute: 10,
-    items: makeItems([
-      ['spice-item-7-combo-2p', 'Hyderabadi Chicken Dum Biryani (2 Persons)', 580, 1, false, 'cat-biryani', 'Biryani & Rice'],
-      ['spice-item-2', 'Chicken 65', 280, 1, false, 'cat-starters', 'Starters'],
-    ]),
-  },
-  {
-    key: '10',
-    dailyOrderId: 10,
-    customerName: 'Divya P.',
-    tableId: 'spice-t-3',
-    tableNumber: '3',
-    status: 'ready',
-    orderType: 'dinein',
-    orderSource: 'qr',
-    note: '',
-    ratingSubmitted: false,
-    hour: 19,
-    minute: 35,
-    items: makeItems([
-      ['spice-item-1', 'Paneer Tikka', 240, 1, true, 'cat-starters', 'Starters'],
-      ['spice-item-11', 'Mango Lassi', 110, 2, true, 'cat-beverages', 'Beverages'],
-    ]),
-  },
-  {
-    key: '11',
-    dailyOrderId: 11,
-    customerName: 'Rohan',
-    tableId: 'spice-t-2',
-    tableNumber: '2',
-    status: 'preparing',
-    orderType: 'dinein',
-    orderSource: 'qr',
-    note: 'Extra butter on naan',
-    ratingSubmitted: false,
-    hour: 19,
-    minute: 50,
-    items: makeItems([
-      ['spice-item-4', 'Butter Chicken', 340, 1, false, 'cat-mains', 'Main Course'],
-      ['spice-item-9', 'Garlic Butter Naan', 65, 2, true, 'cat-breads', 'Indian Breads'],
-      ['spice-item-12', 'Fresh Lime Mint Cooler', 85, 1, true, 'cat-beverages', 'Beverages', true],
-    ]),
-  },
-  {
-    key: '12',
-    dailyOrderId: 12,
-    customerName: 'Naveen',
-    tableId: 'Takeaway',
-    tableNumber: 'Takeaway',
-    status: 'preparing',
-    orderType: 'dinein',
-    orderSource: 'qr',
-    isParcel: true,
-    note: 'Pack gravy separately',
-    ratingSubmitted: false,
-    hour: 20,
-    minute: 10,
-    items: makeItems([
-      ['spice-item-5', 'Paneer Butter Masala', 270, 1, true, 'cat-mains', 'Main Course'],
-      ['spice-item-9', 'Garlic Butter Naan', 65, 3, true, 'cat-breads', 'Indian Breads'],
-    ]),
-  },
-  {
-    key: '13',
-    dailyOrderId: 13,
-    customerName: 'Meera',
-    tableId: 'spice-t-4',
-    tableNumber: '4',
-    status: 'pending',
-    orderType: 'dinein',
-    orderSource: 'qr',
-    note: 'No onion in starter',
-    ratingSubmitted: false,
-    hour: 20,
-    minute: 25,
-    items: makeItems([
-      ['spice-item-1', 'Paneer Tikka', 240, 1, true, 'cat-starters', 'Starters'],
-      ['spice-item-11', 'Mango Lassi', 110, 2, true, 'cat-beverages', 'Beverages'],
-    ]),
-  },
-  {
-    key: '14',
-    dailyOrderId: 14,
-    customerName: 'Rahul G.',
-    customerPhone: '9701122334',
-    tableId: 'Delivery',
-    tableNumber: 'Delivery',
-    status: 'pending',
-    orderType: 'delivery',
-    orderSource: 'whatsapp',
-    deliveryFee: 20,
-    platformFee: 5,
-    address: {
-      id: 'addr-demo-4',
-      title: 'Home',
-      name: 'Rahul G.',
-      phone: '9701122334',
-      address: 'Apex Heights, Flat 104',
-      street: 'Road No. 12, Banjara Hills',
-      town: 'Banjara Hills',
-      pincode: '500034',
-    },
-    note: 'Ring bell twice',
-    ratingSubmitted: false,
-    hour: 20,
-    minute: 40,
-    items: makeItems([
-      ['spice-item-7-combo-1p', 'Hyderabadi Chicken Dum Biryani (1 Person)', 320, 2, false, 'cat-biryani', 'Biryani & Rice'],
-      ['spice-item-13', 'Gulab Jamun (2 Pcs)', 90, 1, true, 'cat-desserts', 'Desserts'],
-    ]),
-  },
-  {
-    key: '15',
-    dailyOrderId: 15,
-    customerName: 'Tanvi S.',
-    tableId: 'spice-t-5',
-    tableNumber: '5',
-    status: 'cancelled',
-    orderType: 'dinein',
-    orderSource: 'qr',
-    note: 'Guest changed table',
-    ratingSubmitted: false,
-    hour: 16,
-    minute: 10,
-    items: makeItems([
-      ['spice-item-3', 'Crispy Corn Pepper', 180, 1, true, 'cat-starters', 'Starters'],
     ]),
   },
 ];
+
+export const STATIC_DEMO_ORDER_COUNT = STATIC_ORDER_TEMPLATES.length;
+
+export function getMinDailyOrderCounter(restaurantId?: string | null): number {
+  return isPreviewRestaurantId(restaurantId) ? STATIC_DEMO_ORDER_COUNT : 0;
+}
 
 export function isStaticDemoOrderId(orderId: string): boolean {
   return orderId.startsWith('demo-static-');
 }
 
 export function buildStaticDemoOrdersForDate(dateStr: string): Order[] {
+  const isToday = dateStr === getTodayISTLocal();
   return STATIC_ORDER_TEMPLATES.map((tpl) => {
     const subtotal = tpl.items.reduce((sum, item) => sum + item.price * item.qty, 0);
     const taxes = Math.round(subtotal * 0.05 * 100) / 100;
     const deliveryFee = tpl.deliveryFee || 0;
     const platformFee = tpl.platformFee || 0;
     const totalAmount = Math.round((subtotal + taxes + deliveryFee + platformFee) * 100) / 100;
-    const createdAt = istTimestamp(dateStr, tpl.hour, tpl.minute);
+    const scheduledMs = istTimestamp(dateStr, tpl.hour, tpl.minute).toMillis();
+    const createdAtMs = isToday
+      ? Math.min(scheduledMs, DEMO_ANCHOR_MS - tpl.minsAgo * 60000)
+      : scheduledMs;
+    const createdAt = Timestamp.fromMillis(createdAtMs);
+    const offsetTs = (mins: number) =>
+      Timestamp.fromMillis(Math.min(createdAtMs + mins * 60000, DEMO_ANCHOR_MS));
 
     const timeline: NonNullable<Order['timeline']> = { orderedAt: createdAt };
     if (tpl.status !== 'pending' && tpl.status !== 'cancelled') {
-      timeline.acceptedAt = istTimestamp(dateStr, tpl.hour, Math.min(59, tpl.minute + 2));
+      timeline.acceptedAt = offsetTs(2);
     }
     if (['preparing', 'ready', 'served', 'completed', 'out_for_delivery', 'delivered'].includes(tpl.status)) {
-      timeline.preparingAt = istTimestamp(dateStr, tpl.hour, Math.min(59, tpl.minute + 5));
+      timeline.preparingAt = offsetTs(5);
     }
     if (['ready', 'served', 'completed', 'out_for_delivery', 'delivered'].includes(tpl.status)) {
-      timeline.readyAt = istTimestamp(dateStr, tpl.hour, Math.min(59, tpl.minute + 12));
+      timeline.readyAt = offsetTs(12);
     }
     if (['out_for_delivery', 'delivered'].includes(tpl.status)) {
-      timeline.pickedUpAt = istTimestamp(dateStr, tpl.hour, Math.min(59, tpl.minute + 16));
+      timeline.pickedUpAt = offsetTs(16);
     }
     if (['served', 'completed', 'delivered'].includes(tpl.status)) {
-      timeline.deliveredAt = istTimestamp(dateStr, tpl.hour, Math.min(59, tpl.minute + 22));
+      timeline.deliveredAt = offsetTs(22);
     }
 
     return {
@@ -487,7 +301,57 @@ export function mergeOrdersWithStaticDemo(
   staticOrders.forEach((o) => byId.set(o.id, o));
   filteredLive.forEach((o) => byId.set(o.id, o));
 
-  return Array.from(byId.values()).sort((a, b) => {
+  // Ensure live orders never collide with static demo order numbers (#1..#5)
+  // or with each other on the same day.
+  const byDate = new Map<string, Order[]>();
+  Array.from(byId.values()).forEach((order) => {
+    const key = order.orderDate || startDate;
+    const list = byDate.get(key) || [];
+    list.push(order);
+    byDate.set(key, list);
+  });
+
+  const normalized: Order[] = [];
+  byDate.forEach((dayOrders) => {
+    const staticOrOverride = dayOrders.filter((o) => isStaticDemoOrderId(o.id));
+    const liveOnly = dayOrders
+      .filter((o) => !isStaticDemoOrderId(o.id))
+      .sort((a, b) => {
+        const timeA = typeof a.createdAt?.toMillis === 'function' ? a.createdAt.toMillis() : 0;
+        const timeB = typeof b.createdAt?.toMillis === 'function' ? b.createdAt.toMillis() : 0;
+        return timeA - timeB;
+      });
+
+    const usedIds = new Set<number>();
+    staticOrOverride.forEach((o) => {
+      if (typeof o.dailyOrderId === 'number' && o.dailyOrderId > 0) {
+        usedIds.add(o.dailyOrderId);
+      }
+      normalized.push(o);
+    });
+
+    // Preserve live orders that already have a valid, non-colliding number > STATIC_DEMO_ORDER_COUNT
+    const needsReassign: Order[] = [];
+    liveOnly.forEach((o) => {
+      const id = o.dailyOrderId;
+      if (typeof id === 'number' && id > STATIC_DEMO_ORDER_COUNT && !usedIds.has(id)) {
+        usedIds.add(id);
+        normalized.push(o);
+      } else {
+        needsReassign.push(o);
+      }
+    });
+
+    let nextId = Math.max(STATIC_DEMO_ORDER_COUNT, ...Array.from(usedIds)) + 1;
+    needsReassign.forEach((o) => {
+      while (usedIds.has(nextId)) nextId++;
+      usedIds.add(nextId);
+      normalized.push({ ...o, dailyOrderId: nextId });
+      nextId++;
+    });
+  });
+
+  return normalized.sort((a, b) => {
     const timeA = typeof a.createdAt?.toMillis === 'function' ? a.createdAt.toMillis() : 0;
     const timeB = typeof b.createdAt?.toMillis === 'function' ? b.createdAt.toMillis() : 0;
     return timeB - timeA;

@@ -180,7 +180,7 @@ export default function Dashboard() {
                   {loading ? (
                     <Skeleton className="h-9 w-20 bg-slate-200 dark:bg-premium-border rounded-lg" />
                   ) : (
-                    <p className="text-slate-900 dark:text-premium-text text-2xl sm:text-3xl font-extrabold leading-none tracking-tight whitespace-nowrap">{value}</p>
+                    <p className="admin-kpi text-slate-900 dark:text-premium-text whitespace-nowrap">{value}</p>
                   )}
                   <p className="text-slate-500 dark:text-premium-muted text-[10px] font-bold uppercase tracking-wider mt-2.5 truncate">{label}</p>
                 </div>
@@ -200,7 +200,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
             <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-6 space-y-5 shadow-sm dark:shadow-premium">
-              <h3 className="text-slate-900 dark:text-premium-text text-[16px] font-bold">Live Status Breakdown</h3>
+              <h3 className="admin-section-title text-slate-900 dark:text-premium-text">Live Status Breakdown</h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 {[
                   { label: 'Pending', count: metrics.pendingCount, color: 'text-premium-warning bg-premium-warning/5 border-premium-warning/20' },
@@ -212,7 +212,7 @@ export default function Dashboard() {
                   { label: 'Cancelled', count: metrics.cancelledCount, color: 'text-premium-danger bg-premium-danger/5 border-premium-danger/20' }
                 ].map(st => (
                   <div key={st.label} className={`border rounded-xl p-4 flex flex-col justify-center items-center select-none transition-colors duration-150 ${st.color}`}>
-                    <span className="text-[26px] font-extrabold tracking-tight">{metricsLoading ? '--' : st.count}</span>
+                    <span className="admin-kpi !text-[28px]">{metricsLoading ? '--' : st.count}</span>
                     <span className="text-[10px] uppercase font-extrabold mt-1.5 text-center opacity-85">{st.label}</span>
                   </div>
                 ))}
@@ -220,7 +220,7 @@ export default function Dashboard() {
             </div>
 
             <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-6 shadow-sm dark:shadow-premium">
-              <h3 className="text-slate-900 dark:text-premium-text text-[16px] font-bold mb-4">
+              <h3 className="admin-section-title text-slate-900 dark:text-premium-text mb-4">
                 {isToday ? t('dashboard.tableOverview') : 'Historical Table Activity'}
               </h3>
               <div className="grid grid-cols-4 sm:grid-cols-8 gap-3">
@@ -281,25 +281,25 @@ export default function Dashboard() {
 
           <div className="space-y-6">
             <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-6 space-y-4 shadow-sm dark:shadow-premium">
-              <h3 className="text-slate-900 dark:text-premium-text text-[16px] font-bold">Order Channels</h3>
+              <h3 className="admin-section-title text-slate-900 dark:text-premium-text">Order Channels</h3>
               <div className="flex gap-3 flex-wrap">
                 <div className="flex-1 min-w-[80px] bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-4 text-center">
-                  <span className="text-2xl font-extrabold text-slate-900 dark:text-premium-text">{metricsLoading ? '--' : metrics.dineInCount}</span>
+                  <span className="admin-kpi !text-[28px] text-slate-900 dark:text-premium-text">{metricsLoading ? '--' : metrics.dineInCount}</span>
                   <p className="text-[10px] text-slate-500 dark:text-premium-muted uppercase font-bold mt-1.5 tracking-wider">🍽️ Dine-In</p>
                 </div>
                 <div className="flex-1 min-w-[80px] bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-4 text-center">
-                  <span className="text-2xl font-extrabold text-slate-900 dark:text-premium-text">{metricsLoading ? '--' : metrics.deliveryCount}</span>
+                  <span className="admin-kpi !text-[28px] text-slate-900 dark:text-premium-text">{metricsLoading ? '--' : metrics.deliveryCount}</span>
                   <p className="text-[10px] text-slate-500 dark:text-premium-muted uppercase font-bold mt-1.5 tracking-wider">🚴 Delivery</p>
                 </div>
                 <div className="flex-1 min-w-[80px] bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-500/20 rounded-xl p-4 text-center">
-                  <span className="text-2xl font-extrabold text-blue-700 dark:text-blue-400">{metricsLoading ? '--' : metrics.whatsappCount}</span>
+                  <span className="admin-kpi !text-[28px] text-blue-700 dark:text-blue-400">{metricsLoading ? '--' : metrics.whatsappCount}</span>
                   <p className="text-[10px] text-blue-600 dark:text-blue-500 uppercase font-bold mt-1.5 tracking-wider">💬 WhatsApp</p>
                 </div>
               </div>
             </div>
 
             <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-6 space-y-4 shadow-sm dark:shadow-premium">
-              <h3 className="text-slate-900 dark:text-premium-text text-[16px] font-bold flex items-center gap-2">
+              <h3 className="admin-section-title text-slate-900 dark:text-premium-text flex items-center gap-2">
                 <ShoppingCart className="w-4 h-4 text-premium-success" /> Top Selling Items
               </h3>
               {metricsLoading ? (
@@ -311,11 +311,11 @@ export default function Dashboard() {
               ) : (
                 <div className="space-y-3">
                   {metrics.topItems.map((item, idx) => (
-                    <div key={item.name} className="flex justify-between items-center text-xs border-b border-slate-100 dark:border-premium-border/30 pb-2 last:border-0 last:pb-0">
-                      <span className="text-slate-500 dark:text-premium-muted font-bold truncate max-w-[180px]">
+                    <div key={item.name} className="flex justify-between items-center border-b border-slate-100 dark:border-premium-border/30 pb-2 last:border-0 last:pb-0">
+                      <span className="admin-row-text text-slate-700 dark:text-premium-text truncate max-w-[180px]">
                         {idx + 1}. {item.name}
                       </span>
-                      <span className="text-premium-success font-extrabold font-mono bg-premium-success/10 px-2 py-0.5 rounded border border-premium-success/20 shrink-0">
+                      <span className="admin-num text-[13px] font-semibold text-premium-success bg-premium-success/10 px-2 py-0.5 rounded border border-premium-success/20 shrink-0">
                         x{item.qty}
                       </span>
                     </div>
@@ -325,7 +325,7 @@ export default function Dashboard() {
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-slate-900 dark:text-premium-text text-[16px] font-bold px-1">{t('dashboard.quickActions')}</h3>
+              <h3 className="admin-section-title text-slate-900 dark:text-premium-text px-1">{t('dashboard.quickActions')}</h3>
               {[
                 { icon: UtensilsCrossed, title: t('dashboard.manageMenu'), desc: t('dashboard.manageMenuDesc'), to: '/admin/menu' },
                 { icon: ClipboardList, title: t('dashboard.viewOrders'), desc: t('dashboard.viewOrdersDesc'), to: '/admin/orders' },
@@ -352,7 +352,7 @@ export default function Dashboard() {
 
         <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-6 shadow-sm dark:shadow-premium text-left">
           <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-premium-border/40 pb-3">
-            <h3 className="text-slate-900 dark:text-premium-text text-[16px] font-bold">{t('dashboard.recentOrders')}</h3>
+            <h3 className="admin-section-title text-slate-900 dark:text-premium-text">{t('dashboard.recentOrders')}</h3>
             <Link to="/admin/orders" className="text-premium-primary text-sm font-extrabold hover:underline">{t('dashboard.viewAll')}</Link>
           </div>
           {metricsLoading ? (
@@ -370,24 +370,24 @@ export default function Dashboard() {
                 <div key={o.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4 first:pt-0 last:pb-0 hover:bg-slate-50 dark:hover:bg-premium-hover/10 px-2 rounded-lg transition-colors">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                      <span className="text-slate-900 dark:text-premium-text text-sm font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                      <span className="admin-row-text text-slate-900 dark:text-premium-text whitespace-nowrap shrink-0 flex items-center gap-1.5">
                         <span>{o.orderType === 'delivery' ? '🚴 Delivery' : `🍽️ Table ${o.tableNumber}`}</span>
                       </span>
-                      <span className="text-slate-500 dark:text-premium-muted text-xs font-bold truncate max-w-[150px] shrink-0">· {o.customerName}</span>
+                      <span className="admin-num text-[13px] font-medium text-slate-500 dark:text-premium-muted truncate max-w-[150px] shrink-0">· {o.customerName}</span>
                       {o.items.some(i => i.isExtra) && (
-                        <Badge variant="amber" className="text-[9px] py-0.5 px-1.5 leading-tight uppercase font-extrabold tracking-wider animate-pulse whitespace-nowrap shrink-0">
+                        <Badge variant="amber" className="text-[12px] py-0.5 px-2 leading-tight animate-pulse whitespace-nowrap shrink-0">
                           Extra Added
                         </Badge>
                       )}
                     </div>
-                    <p className="text-slate-500 dark:text-premium-muted text-xs mt-1.5 truncate max-w-xl font-semibold">
+                    <p className="admin-row-text text-slate-600 dark:text-premium-muted mt-1.5 truncate max-w-xl">
                       {o.items.map(i => `${i.qty}x ${i.name}${i.isExtra ? ' (Extra)' : ''}`).join(', ')}
                     </p>
                   </div>
                   <div className="flex items-center gap-4 self-end sm:self-auto shrink-0 select-none">
                     <Badge variant={statusBadge(o.status)}>{t(`orders.status.${o.status}`)}</Badge>
-                    <span className="text-slate-500 dark:text-premium-muted text-xs shrink-0 font-bold">{formatTimeAgo(o.createdAt)}</span>
-                    <span className="text-slate-900 dark:text-premium-text text-sm font-extrabold shrink-0 font-mono w-20 text-right">{formatCurrency(o.totalAmount, currency)}</span>
+                    <span className="admin-num text-[13px] font-normal text-slate-500 dark:text-premium-muted shrink-0">{formatTimeAgo(o.createdAt)}</span>
+                    <span className="admin-num text-[14px] font-semibold text-slate-900 dark:text-premium-text shrink-0 w-24 text-right">{formatCurrency(o.totalAmount, currency)}</span>
                   </div>
                 </div>
               ))}

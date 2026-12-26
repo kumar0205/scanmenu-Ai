@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { generateQRDataURL } from '../../utils/qr';
 import { LANDING_PHOTOS, LIVE_MENU_PATH } from './landingData';
+import { EASE_OUT_EXPO, EASE_OUT_QUINT, Reveal } from './motionPrimitives';
 
 const STEPS = [
   {
@@ -67,7 +68,7 @@ export function HowItWorksSection() {
   return (
     <section id="how-it-works" className="scroll-mt-20 border-t border-[#E5E0D8] bg-[#FAFAF8]">
       <div className="max-w-7xl mx-auto px-5 sm:px-8 py-20 lg:py-28">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
+        <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
           <div className="space-y-3 max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#7C3AED]">
               How ScanMenu Works
@@ -79,7 +80,7 @@ export function HowItWorksSection() {
           <p className="text-[14.5px] text-[#57524B] max-w-sm">
             Select any step below to see what the customer or restaurant team sees at that exact moment.
           </p>
-        </div>
+        </Reveal>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           {/* Interactive Step Selector */}
@@ -88,21 +89,34 @@ export function HowItWorksSection() {
               const Icon = step.icon;
               const isActive = idx === activeIndex;
               return (
-                <button
+                <motion.button
                   key={step.number}
                   type="button"
                   onClick={() => setActiveIndex(idx)}
-                  className={`w-full text-left rounded-2xl p-5 sm:p-6 transition-all duration-200 border ${
+                  initial={{ opacity: 0, y: 14 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.44, delay: idx * 0.055, ease: EASE_OUT_QUINT }}
+                  whileTap={{ scale: 0.99 }}
+                  className={`relative w-full text-left rounded-2xl p-5 sm:p-6 transition-all duration-250 border overflow-hidden ${
                     isActive
-                      ? 'bg-[#FFFFFF] border-[#161513] shadow-[0_14px_34px_-18px_rgba(22,21,19,0.22)]'
-                      : 'bg-transparent border-[#E5E0D8] hover:bg-[#F3EFE8]/80'
+                      ? 'bg-[#FFFFFF] border-[#161513] shadow-[0_16px_36px_-20px_rgba(22,21,19,0.24)]'
+                      : 'bg-transparent border-[#E5E0D8] hover:bg-[#F3EFE8]/85 hover:border-[#CFC7B8]'
                   }`}
                 >
-                  <div className="flex items-start gap-4">
+                  {isActive && (
+                    <motion.span
+                      layoutId="sm-how-step-highlight"
+                      transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
+                      className="absolute inset-0 rounded-2xl bg-[#FFFFFF] -z-0"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div className="relative z-10 flex items-start gap-4">
                     <div
-                      className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                      className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all duration-250 ${
                         isActive
-                          ? 'bg-[#7C3AED] text-[#FAFAF8]'
+                          ? 'bg-[#7C3AED] text-[#FAFAF8] shadow-[0_8px_18px_-6px_rgba(124,58,237,0.45)]'
                           : 'bg-[#EFECE5] text-[#57524B]'
                       }`}
                     >
@@ -111,7 +125,7 @@ export function HowItWorksSection() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-baseline gap-2.5">
                         <span
-                          className={`font-heading text-xs font-extrabold tracking-widest tabular-nums ${
+                          className={`font-heading text-xs font-extrabold tracking-widest tabular-nums transition-colors ${
                             isActive ? 'text-[#7C3AED]' : 'text-[#8B857B]'
                           }`}
                         >
@@ -124,29 +138,24 @@ export function HowItWorksSection() {
                       <p className="text-[14.5px] font-semibold text-[#403C36] mt-1">
                         {step.shortDesc}
                       </p>
-                      <AnimatePresence initial={false}>
-                        {isActive && (
-                          <motion.p
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                            className="overflow-hidden text-[14px] leading-relaxed text-[#57524B] pt-2.5"
-                          >
+                      {/* Smooth grid-template-rows reveal (no layout height animation) */}
+                      <div className="sm-accordion" data-open={isActive ? 'true' : 'false'}>
+                        <div className="sm-accordion-inner">
+                          <p className="text-[14px] leading-relaxed text-[#57524B] pt-2.5">
                             {step.detail}
-                          </motion.p>
-                        )}
-                      </AnimatePresence>
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </button>
+                </motion.button>
               );
             })}
           </div>
 
           {/* Step UI Preview Canvas */}
-          <div className="lg:col-span-6 lg:sticky lg:top-24">
-            <div className="rounded-3xl border border-[#DDD7CB] bg-[#F2EFE8] p-6 sm:p-8 min-h-[420px] flex flex-col justify-between">
+          <Reveal delay={0.08} className="lg:col-span-6 lg:sticky lg:top-24">
+            <div className="rounded-3xl border border-[#DDD7CB] bg-[#F2EFE8] p-6 sm:p-8 min-h-[420px] flex flex-col justify-between shadow-[0_18px_44px_-28px_rgba(22,21,19,0.2)]">
               <div className="flex items-center justify-between border-b border-[#DED8CC] pb-4 mb-6">
                 <div className="flex items-center gap-2.5">
                   <span className="font-heading text-sm font-extrabold text-[#7C3AED] tabular-nums">
@@ -166,20 +175,20 @@ export function HowItWorksSection() {
                 {activeIndex === 0 && (
                   <motion.div
                     key="step-01"
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    initial={{ opacity: 0, y: 14, scale: 0.985 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -10, scale: 0.985 }}
+                    transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
                     className="flex flex-col sm:flex-row items-center gap-6 justify-center my-auto"
                   >
-                    <div className="w-[210px] rounded-2xl bg-[#FFFFFF] border border-[#DDD7CB] p-5 text-center shadow-sm">
+                    <div className="w-[210px] rounded-2xl bg-[#FFFFFF] border border-[#DDD7CB] p-5 text-center shadow-sm hover:-translate-y-0.5 transition-transform duration-300">
                       <p className="font-heading text-base font-bold text-[#161513]">
                         Spice Restaurant
                       </p>
                       <p className="text-[11px] font-bold uppercase tracking-widest text-[#7C3AED] mt-0.5">
                         Table 01
                       </p>
-                      <div className="my-3.5 aspect-square rounded-xl bg-[#FAFAF8] border border-[#ECE7DE] p-2.5 flex items-center justify-center">
+                      <div className="relative my-3.5 aspect-square rounded-xl bg-[#FAFAF8] border border-[#ECE7DE] p-2.5 flex items-center justify-center overflow-hidden">
                         {qrUrl ? (
                           <img
                             src={qrUrl}
@@ -189,19 +198,22 @@ export function HowItWorksSection() {
                         ) : (
                           <div className="w-full h-full bg-[#EFECE6] rounded animate-pulse" />
                         )}
+                        <span className="sm-qr-scan-track" aria-hidden="true">
+                          <span className="sm-qr-scanline" />
+                        </span>
                       </div>
                       <p className="text-[11px] font-semibold text-[#57524B]">
                         Scan with phone camera to view menu & order
                       </p>
                     </div>
                     <div className="space-y-3 max-w-[210px] text-left">
-                      <div className="rounded-xl bg-[#FFFFFF] border border-[#E5E0D8] p-3.5">
+                      <div className="rounded-xl bg-[#FFFFFF] border border-[#E5E0D8] p-3.5 hover:border-[#C4B5FD] transition-colors">
                         <p className="text-xs font-bold text-[#161513]">Unique table link</p>
                         <p className="text-[11.5px] text-[#6B655D] mt-1 break-all">
                           /spice-restaurant?table=1
                         </p>
                       </div>
-                      <div className="rounded-xl bg-[#FFFFFF] border border-[#E5E0D8] p-3.5">
+                      <div className="rounded-xl bg-[#FFFFFF] border border-[#E5E0D8] p-3.5 hover:border-[#C4B5FD] transition-colors">
                         <p className="text-xs font-bold text-[#161513]">Printable QR cards</p>
                         <p className="text-[11.5px] text-[#6B655D] mt-1">
                           Download or print directly from the Tables screen. Regenerate a table token anytime.
@@ -214,10 +226,10 @@ export function HowItWorksSection() {
                 {activeIndex === 1 && (
                   <motion.div
                     key="step-02"
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    initial={{ opacity: 0, y: 14, scale: 0.985 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -10, scale: 0.985 }}
+                    transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
                     className="rounded-2xl bg-[#FFFFFF] border border-[#DDD7CB] p-4 sm:p-5 space-y-3.5 my-auto shadow-sm"
                   >
                     <div className="flex items-center gap-2 rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] px-3 py-2 text-xs text-[#6B655D]">
@@ -242,13 +254,15 @@ export function HowItWorksSection() {
                       </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                      <div className="rounded-xl border border-[#ECE7DE] overflow-hidden bg-[#FAFAF8]">
-                        <img
-                          src={LANDING_PHOTOS.paneerTikka}
-                          alt="Paneer Tikka"
-                          loading="lazy"
-                          className="w-full h-24 object-cover"
-                        />
+                      <div className="group rounded-xl border border-[#ECE7DE] overflow-hidden bg-[#FAFAF8] hover:border-[#C4B5FD] transition-colors">
+                        <div className="overflow-hidden h-24">
+                          <img
+                            src={LANDING_PHOTOS.paneerTikka}
+                            alt="Paneer Tikka"
+                            loading="lazy"
+                            className="w-full h-full object-cover sm-photo-zoom"
+                          />
+                        </div>
                         <div className="p-2.5 flex items-center justify-between gap-2">
                           <div>
                             <p className="text-xs font-bold text-[#1A1814]">Paneer Tikka</p>
@@ -256,18 +270,20 @@ export function HowItWorksSection() {
                               ₹240
                             </p>
                           </div>
-                          <span className="w-6 h-6 rounded-lg bg-[#EDE9FE] border border-[#C4B5FD] flex items-center justify-center text-[#5B21B6]">
+                          <span className="w-6 h-6 rounded-lg bg-[#EDE9FE] border border-[#C4B5FD] flex items-center justify-center text-[#5B21B6] group-hover:scale-105 transition-transform">
                             <Plus className="w-3.5 h-3.5" />
                           </span>
                         </div>
                       </div>
-                      <div className="rounded-xl border border-[#ECE7DE] overflow-hidden bg-[#FAFAF8]">
-                        <img
-                          src={LANDING_PHOTOS.chicken65}
-                          alt="Chicken 65"
-                          loading="lazy"
-                          className="w-full h-24 object-cover"
-                        />
+                      <div className="group rounded-xl border border-[#ECE7DE] overflow-hidden bg-[#FAFAF8] hover:border-[#C4B5FD] transition-colors">
+                        <div className="overflow-hidden h-24">
+                          <img
+                            src={LANDING_PHOTOS.chicken65}
+                            alt="Chicken 65"
+                            loading="lazy"
+                            className="w-full h-full object-cover sm-photo-zoom"
+                          />
+                        </div>
                         <div className="p-2.5 flex items-center justify-between gap-2">
                           <div>
                             <p className="text-xs font-bold text-[#1A1814]">Chicken 65</p>
@@ -275,7 +291,7 @@ export function HowItWorksSection() {
                               ₹280
                             </p>
                           </div>
-                          <span className="w-6 h-6 rounded-lg bg-[#EDE9FE] border border-[#C4B5FD] flex items-center justify-center text-[#5B21B6]">
+                          <span className="w-6 h-6 rounded-lg bg-[#EDE9FE] border border-[#C4B5FD] flex items-center justify-center text-[#5B21B6] group-hover:scale-105 transition-transform">
                             <Plus className="w-3.5 h-3.5" />
                           </span>
                         </div>
@@ -287,10 +303,10 @@ export function HowItWorksSection() {
                 {activeIndex === 2 && (
                   <motion.div
                     key="step-03"
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    initial={{ opacity: 0, y: 14, scale: 0.985 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -10, scale: 0.985 }}
+                    transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
                     className="rounded-2xl bg-[#FFFFFF] border border-[#DDD7CB] p-5 space-y-4 my-auto shadow-sm"
                   >
                     <div className="flex items-center justify-between border-b border-[#ECE7DE] pb-3">
@@ -338,7 +354,7 @@ export function HowItWorksSection() {
                         ₹420
                       </span>
                     </div>
-                    <div className="rounded-xl bg-[#7C3AED] text-[#FAFAF8] text-center py-3 text-sm font-bold">
+                    <div className="rounded-xl bg-[#7C3AED] text-[#FAFAF8] text-center py-3 text-sm font-bold shadow-[0_10px_24px_-12px_rgba(124,58,237,0.55)]">
                       Place Order to Table 01
                     </div>
                     <p className="text-[11px] text-center text-[#6B655D]">
@@ -350,10 +366,10 @@ export function HowItWorksSection() {
                 {activeIndex === 3 && (
                   <motion.div
                     key="step-04"
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    initial={{ opacity: 0, y: 14, scale: 0.985 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -10, scale: 0.985 }}
+                    transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
                     className="rounded-2xl bg-[#0B0F19] border border-[#273449] text-[#F8FAFC] p-5 space-y-4 my-auto shadow-lg"
                   >
                     <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
@@ -362,6 +378,10 @@ export function HowItWorksSection() {
                         <p className="text-[11px] text-[#94A3B8]">Spice Restaurant · Owner View</p>
                       </div>
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A78BFA]/15 border border-[#A78BFA]/30 px-2.5 py-1 text-[10px] font-bold text-[#C4B5FD]">
+                        <span className="relative flex h-2 w-2">
+                          <span className="sm-pulse-ring absolute inset-0 rounded-full bg-[#C4B5FD] text-[#C4B5FD]" />
+                          <span className="relative h-2 w-2 rounded-full bg-[#C4B5FD]" />
+                        </span>
                         <Clock className="w-3 h-3" /> Just received
                       </span>
                     </div>
@@ -395,7 +415,7 @@ export function HowItWorksSection() {
                 )}
               </AnimatePresence>
 
-              {/* Progress indicator */}
+              {/* Interactive progress segments */}
               <div className="flex items-center gap-2 pt-6 mt-4 border-t border-[#DED8CC]">
                 {STEPS.map((s, idx) => (
                   <button
@@ -403,14 +423,19 @@ export function HowItWorksSection() {
                     type="button"
                     aria-label={`Show step ${s.number}: ${s.title}`}
                     onClick={() => setActiveIndex(idx)}
-                    className={`h-1.5 flex-1 rounded-full transition-colors ${
-                      idx === activeIndex ? 'bg-[#7C3AED]' : 'bg-[#D5CEC1] hover:bg-[#C2B9A8]'
-                    }`}
-                  />
+                    className="relative h-2 flex-1 rounded-full bg-[#D5CEC1] hover:bg-[#C2B9A8] overflow-hidden transition-colors"
+                  >
+                    <motion.span
+                      className="absolute inset-0 bg-[#7C3AED] rounded-full origin-left"
+                      initial={false}
+                      animate={{ scaleX: idx <= activeIndex ? 1 : 0 }}
+                      transition={{ duration: 0.36, ease: EASE_OUT_EXPO }}
+                    />
+                  </button>
                 ))}
               </div>
             </div>
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>

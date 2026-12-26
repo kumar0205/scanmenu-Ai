@@ -32,9 +32,9 @@ export const NAV_LINKS = [
   { label: 'Problems', href: '#problems' },
   { label: 'How It Works', href: '#how-it-works' },
   { label: 'Features', href: '#features' },
+  { label: 'Compare', href: '#compare' },
   { label: 'AI Assistant', href: '#ai-assistant' },
   { label: 'WhatsApp', href: '#whatsapp-ordering' },
-  { label: 'Compare', href: '#compare' },
   { label: 'Demo', href: '#demo' },
   { label: 'Contact', href: '#contact' },
 ] as const;

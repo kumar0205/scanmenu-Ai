@@ -32,7 +32,7 @@ export function AdminLayout() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-premium-bg flex items-center justify-center">
+      <div className="scanmenu-admin min-h-screen bg-slate-50 dark:bg-premium-bg flex items-center justify-center">
         <div className="w-8 h-8 border-2 border-premium-primary border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -43,7 +43,7 @@ export function AdminLayout() {
   if (!isDemo && (!user || user.isAnonymous || !ALLOWED_ROLES.includes(userRole ?? ''))) return <Navigate to="/login" replace />;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-premium-bg flex flex-col lg:flex-row text-slate-900 dark:text-premium-text transition-colors duration-200">
+    <div className="scanmenu-admin min-h-screen bg-[#F8FAFC] dark:bg-premium-bg flex flex-col lg:flex-row text-slate-900 dark:text-premium-text transition-colors duration-200">
       {/* Mobile Overlay */}
       {isSidebarOpen && (
         <div
@@ -72,7 +72,7 @@ export function AdminLayout() {
                 <Sparkles className="w-3 h-3" /> Preview Mode
               </span>
               <span>
-                <strong>Spice Restaurant</strong> — Place an order by scanning a table QR in Tables to verify it working live.
+                <strong>Dummy Restaurant</strong> — Place an order by scanning a table QR in Tables to verify it working live.
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">

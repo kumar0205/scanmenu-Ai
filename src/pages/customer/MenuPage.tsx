@@ -18,6 +18,7 @@ import { DeliveryTracker } from '../../components/DeliveryTracker';
 import { AiMenuAssistant } from '../../components/AiMenuAssistant';
 import type { AiOrderPayload } from '../../utils/aiApi';
 import { isPreviewRestaurant, isPreviewSlug } from '../../lib/previewData';
+import { getMinDailyOrderCounter } from '../../lib/demoSeedData';
 import { previewStore } from '../../lib/previewStore';
 let top3SetCache: Set<string> = new Set();
 function updateTop3Cache(allItems: MenuItem[]) {
@@ -473,12 +474,9 @@ export default function MenuPage() {
 
       const dailyOrderId = await runTransaction(db, async (transaction) => {
         const counterDoc = await transaction.get(counterRef);
-        let newCount = 1;
-        if (counterDoc.exists()) {
-          newCount = (counterDoc.data().count || 0) + 1;
-        }
+        const newCount = counterDoc.exists() ? (counterDoc.data().count || 0) + 1 : 1;
         transaction.set(counterRef, { count: newCount }, { merge: true });
-        return newCount;
+        return newCount + getMinDailyOrderCounter(restaurant.id);
       });
 
       await setDoc(orderRef, {
@@ -633,12 +631,9 @@ export default function MenuPage() {
         const counterRef = doc(db, 'restaurants', restaurant.id, 'dailyCounters', orderDate);
         const dailyOrderId = await runTransaction(db, async (transaction) => {
           const counterDoc = await transaction.get(counterRef);
-          let newCount = 1;
-          if (counterDoc.exists()) {
-            newCount = (counterDoc.data().count || 0) + 1;
-          }
+          const newCount = counterDoc.exists() ? (counterDoc.data().count || 0) + 1 : 1;
           transaction.set(counterRef, { count: newCount }, { merge: true });
-          return newCount;
+          return newCount + getMinDailyOrderCounter(restaurant.id);
         });
 
         const orderRef = doc(collection(db, 'restaurants', restaurant.id, 'orders'));

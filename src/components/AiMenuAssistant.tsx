@@ -385,7 +385,7 @@ export function AiMenuAssistant({
 
     const historyForApi: AiChatHistoryTurn[] = messages
       .filter((m) => !m.isError)
-      .slice(-6)
+      .slice(-12)
       .map((m) => ({ role: m.role, text: m.text }));
 
     setMessages((prev) => [...prev, userMsg]);

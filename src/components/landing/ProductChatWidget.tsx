@@ -183,24 +183,24 @@ function ProductBubbleBadge() {
 function TypingIndicator() {
   return (
     <div className="flex items-start gap-2.5">
-      <div className="w-8 h-8 rounded-full bg-[#1C1829] border border-[#8B6CFF]/40 flex items-center justify-center shrink-0 mt-0.5 overflow-hidden">
+      <div className="w-8 h-8 rounded-full bg-[#1C1829]/85 backdrop-blur-md border border-[#A78BFA]/50 flex items-center justify-center shrink-0 mt-0.5 overflow-hidden shadow-sm">
         <ProductChatAvatar size={30} state="thinking" glow={0.2} shadow={false} followPointer={false} />
       </div>
       <div
         role="status"
         aria-live="polite"
-        className="rounded-2xl rounded-tl-md bg-[#FFFEFC] border border-[#E5E0D8] px-3.5 py-2.5 flex items-center gap-2.5"
+        className="sm-liquid-glass-bubble rounded-2xl rounded-tl-md px-3.5 py-2.5 flex items-center gap-2.5"
       >
         <div className="flex items-center gap-1" aria-hidden="true">
           {[0, 1, 2].map((dot) => (
             <span
               key={dot}
-              className="w-1.5 h-1.5 rounded-full bg-[#8B6CFF] animate-pulse"
+              className="w-1.5 h-1.5 rounded-full bg-[#7C3AED] animate-pulse"
               style={{ animationDelay: `${dot * 160}ms` }}
             />
           ))}
         </div>
-        <span className="text-[12px] font-semibold text-[#6B655D]">Thinking...</span>
+        <span className="text-[12px] font-semibold text-[#57524B]">Thinking...</span>
       </div>
     </div>
   );
@@ -393,16 +393,20 @@ export function ProductChatWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.96 }}
             transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
-            className="fixed right-4 bottom-4 sm:right-6 sm:bottom-6 z-40 group flex items-center gap-2.5 rounded-full bg-[#161513] hover:bg-[#24211D] text-[#FAFAF8] pl-1.5 pr-4 py-1.5 border border-[#322E29] shadow-[0_14px_38px_-10px_rgba(22,21,19,0.45)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B6CFF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAFAF8]"
+            className="sm-btn-primary sm-liquid-glass-launcher fixed right-4 bottom-4 sm:right-6 sm:bottom-6 z-40 group flex items-center gap-2.5 rounded-full text-[#FAFAF8] pl-1.5 pr-4 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B6CFF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAFAF8]"
           >
-            <span className="w-11 h-11 rounded-full bg-[#241F35] border border-[#8B6CFF]/50 flex items-center justify-center shrink-0 overflow-hidden transition-transform duration-200 group-hover:scale-105">
-              <ProductChatAvatar size={42} state="idle" glow={0.3} shadow={false} />
+            <span className="relative w-11 h-11 rounded-full bg-[#241F35]/80 border border-white/25 flex items-center justify-center shrink-0 overflow-hidden transition-transform duration-200 group-hover:scale-105 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
+              <ProductChatAvatar size={42} state="idle" glow={0.32} shadow={false} />
             </span>
             <span className="text-left leading-tight">
-              <span className="block text-[13px] font-bold text-[#FAFAF8] whitespace-nowrap">
+              <span className="flex items-center gap-1.5 text-[13px] font-bold text-[#FAFAF8] whitespace-nowrap">
                 Ask ScanMenu AI
+                <span className="relative flex h-2 w-2" aria-hidden="true">
+                  <span className="sm-pulse-ring absolute inset-0 rounded-full bg-[#C4B5FD] text-[#C4B5FD]" />
+                  <span className="relative h-2 w-2 rounded-full bg-[#C4B5FD]" />
+                </span>
               </span>
-              <span className="hidden sm:block text-[10.5px] font-medium text-[#BDB6AA] whitespace-nowrap">
+              <span className="hidden sm:block text-[10.5px] font-medium text-[#E5E0EE]/85 whitespace-nowrap">
                 Product guide
               </span>
             </span>
@@ -421,7 +425,7 @@ export function ProductChatWidget() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
               onClick={() => setOpen(false)}
-              className="absolute inset-0 bg-[#161513]/45 sm:bg-transparent pointer-events-auto"
+              className="absolute inset-0 bg-[#161513]/45 backdrop-blur-[2px] sm:bg-transparent sm:backdrop-blur-none pointer-events-auto"
               aria-hidden="true"
             />
 
@@ -429,23 +433,33 @@ export function ProductChatWidget() {
               role="dialog"
               aria-modal="false"
               aria-label="ScanMenu Product AI Assistant"
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 24, scale: 0.98 }}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 24, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.98 }}
-              transition={{ duration: 0.26, ease: EASE_OUT_EXPO }}
-              className="pointer-events-auto relative z-10 w-full sm:w-[400px] h-[86dvh] sm:h-[min(600px,calc(100dvh-3rem))] bg-[#FAFAF8] border border-[#DDD7CB] sm:rounded-[24px] rounded-t-[24px] shadow-[0_28px_72px_-20px_rgba(22,21,19,0.42)] flex flex-col overflow-hidden"
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.97 }}
+              transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
+              className="sm-liquid-glass-panel pointer-events-auto relative z-10 w-full sm:w-[404px] h-[86dvh] sm:h-[min(608px,calc(100dvh-3rem))] sm:rounded-[28px] rounded-t-[28px] flex flex-col overflow-hidden"
             >
+              {/* Subtle internal liquid tint blobs behind the glass (~30% intensity) */}
+              <div
+                aria-hidden="true"
+                className="sm-aura-drift pointer-events-none absolute -top-12 -right-10 w-52 h-52 rounded-full bg-[#8B5CF6]/10 blur-3xl z-0"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-16 -left-14 w-48 h-48 rounded-full bg-[#3B82F6]/[0.06] blur-3xl z-0"
+              />
+
               {/* Header */}
-              <header className="shrink-0 bg-[#161513] text-[#FAFAF8] px-4 py-3.5 flex items-center justify-between gap-3 border-b border-[#2B2824]">
+              <header className="sm-liquid-glass-header relative z-10 shrink-0 text-[#FAFAF8] px-4 py-3.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-full bg-[#241F35] border border-[#8B6CFF]/55 flex items-center justify-center shrink-0 overflow-hidden">
+                  <div className="w-11 h-11 rounded-full bg-[#241F35]/80 border border-white/25 flex items-center justify-center shrink-0 overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
                     <ProductChatAvatar size={42} state={avatarState} glow={0.28} shadow={false} />
                   </div>
                   <div className="min-w-0 text-left">
                     <h2 className="font-heading text-[15px] font-bold leading-tight text-[#FAFAF8] truncate">
                       ScanMenu AI
                     </h2>
-                    <p className="text-[11px] font-medium text-[#BDB6AA] truncate">
+                    <p className="text-[11px] font-medium text-[#DDD6FE]/85 truncate">
                       Product assistant
                     </p>
                   </div>
@@ -458,7 +472,7 @@ export function ProductChatWidget() {
                       onClick={handleClearChat}
                       aria-label="Clear chat conversation"
                       title="Clear chat"
-                      className="h-8 w-8 rounded-full bg-[#26231F] hover:bg-[#34302A] text-[#DED8CE] flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B6CFF]"
+                      className="sm-liquid-glass-icon-btn h-8 w-8 rounded-full text-[#F5F3FF] flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C4B5FD]"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -467,7 +481,7 @@ export function ProductChatWidget() {
                     type="button"
                     onClick={() => setOpen(false)}
                     aria-label="Close ScanMenu AI assistant"
-                    className="h-8 w-8 rounded-full bg-[#26231F] hover:bg-[#34302A] text-[#DED8CE] flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B6CFF]"
+                    className="sm-liquid-glass-icon-btn h-8 w-8 rounded-full text-[#F5F3FF] flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C4B5FD]"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -475,31 +489,31 @@ export function ProductChatWidget() {
               </header>
 
               {/* Message thread */}
-              <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-[#F5F2EC] scanmenu-landing-scroll">
+              <div className="relative z-10 flex-1 overflow-y-auto px-4 py-4 space-y-4 scanmenu-landing-scroll">
                 {/* Welcome empty state */}
                 {messages.length === 0 && (
                   <div className="space-y-4 pt-1">
-                    <div className="rounded-2xl bg-[#FFFEFC] border border-[#E5E0D8] p-4 sm:p-5 text-left space-y-3">
+                    <div className="sm-liquid-glass-bubble rounded-2xl p-4 sm:p-5 text-left space-y-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-20 h-20 rounded-2xl bg-[#191624] border border-[#342C4F] flex items-center justify-center shrink-0 overflow-hidden">
+                        <div className="w-20 h-20 rounded-2xl bg-[#191624]/90 border border-white/20 flex items-center justify-center shrink-0 overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_24px_-12px_rgba(22,21,19,0.45)]">
                           <ProductChatAvatar size={78} state={avatarState} glow={0.35} shadow={true} />
                         </div>
                         <div className="min-w-0">
                           <p className="font-heading text-[16px] font-bold text-[#161513] leading-snug">
                             Ask anything about ScanMenu
                           </p>
-                          <p className="text-[12px] font-medium text-[#6B655D] mt-0.5">
+                          <p className="text-[12px] font-medium text-[#57524B] mt-0.5">
                             QR menus, dashboard, staff access, AI, and plans.
                           </p>
                         </div>
                       </div>
-                      <p className="text-[13px] leading-relaxed text-[#4E4841]">
+                      <p className="text-[13px] leading-relaxed text-[#403C36]">
                         Get quick answers about how ScanMenu works for your restaurant and guests.
                       </p>
                     </div>
 
                     <div className="space-y-2">
-                      <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#7A746A] px-0.5">
+                      <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#5E584F] px-0.5">
                         Suggested questions
                       </p>
                       <div className="flex flex-col gap-1.5">
@@ -508,7 +522,7 @@ export function ProductChatWidget() {
                             key={question}
                             type="button"
                             onClick={() => void sendQuestion(question)}
-                            className="w-full text-left rounded-xl bg-[#FFFEFC] hover:bg-[#F1ECFF]/60 border border-[#E2DCD2] hover:border-[#8B6CFF]/60 px-3.5 py-2.5 text-[13px] font-semibold text-[#2B2723] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B6CFF]"
+                            className="sm-liquid-glass-chip w-full text-left rounded-xl px-3.5 py-2.5 text-[13px] font-semibold text-[#2B2723] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B6CFF]"
                           >
                             {question}
                           </button>
@@ -523,7 +537,7 @@ export function ProductChatWidget() {
                   if (msg.role === 'user') {
                     return (
                       <div key={msg.id} className="flex justify-end">
-                        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-[#161513] text-[#FAFAF8] px-3.5 py-2.5 text-[13.5px] leading-relaxed break-words">
+                        <div className="sm-liquid-glass-user max-w-[85%] rounded-2xl rounded-br-md text-[#FAFAF8] px-3.5 py-2.5 text-[13.5px] leading-relaxed break-words">
                           {msg.text}
                         </div>
                       </div>
@@ -533,10 +547,10 @@ export function ProductChatWidget() {
                   if (msg.isError) {
                     return (
                       <div key={msg.id} className="flex items-start gap-2.5">
-                        <div className="w-7 h-7 rounded-full bg-[#FDECEC] border border-[#F5C2C2] text-[#B91C1C] flex items-center justify-center shrink-0 mt-0.5">
+                        <div className="w-7 h-7 rounded-full bg-[#FDECEC]/85 backdrop-blur-md border border-[#F5C2C2] text-[#B91C1C] flex items-center justify-center shrink-0 mt-0.5">
                           <AlertCircle className="w-3.5 h-3.5" />
                         </div>
-                        <div className="max-w-[86%] rounded-2xl rounded-tl-md bg-[#FEF3F2] border border-[#F4C7C3] px-3.5 py-2.5 text-left space-y-2">
+                        <div className="max-w-[86%] rounded-2xl rounded-tl-md bg-[#FEF3F2]/85 backdrop-blur-md border border-[#F4C7C3] px-3.5 py-2.5 text-left space-y-2 shadow-sm">
                           <p className="text-[12.5px] font-semibold leading-snug text-[#991B1B]">
                             {msg.text}
                           </p>
@@ -550,7 +564,7 @@ export function ProductChatWidget() {
                                   skipUserAppend: true,
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFFEFC] hover:bg-[#FAF6F5] border border-[#E5B8B4] px-2.5 py-1 text-[11.5px] font-bold text-[#7F1D1D] transition-colors disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-white/80 hover:bg-white border border-[#E5B8B4] px-2.5 py-1 text-[11.5px] font-bold text-[#7F1D1D] transition-colors disabled:opacity-50"
                             >
                               <RotateCcw className="w-3 h-3" />
                               Retry
@@ -564,7 +578,7 @@ export function ProductChatWidget() {
                   return (
                     <div key={msg.id} className="flex items-start gap-2.5">
                       <ProductBubbleBadge />
-                      <div className="max-w-[88%] rounded-2xl rounded-tl-md bg-[#FFFEFC] border border-[#E5E0D8] px-3.5 py-2.5 text-left">
+                      <div className="sm-liquid-glass-bubble max-w-[88%] rounded-2xl rounded-tl-md px-3.5 py-2.5 text-left">
                         <FormattedProductReply
                           text={msg.text}
                           onNavigateContact={() => setOpen(false)}
@@ -584,7 +598,7 @@ export function ProductChatWidget() {
                         key={question}
                         type="button"
                         onClick={() => void sendQuestion(question)}
-                        className="rounded-full bg-[#FFFEFC] hover:bg-[#F1ECFF]/70 border border-[#DFD9CE] hover:border-[#8B6CFF]/60 px-3 py-1 text-[11.5px] font-semibold text-[#3B3630] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B6CFF]"
+                        className="sm-liquid-glass-chip rounded-full px-3 py-1 text-[11.5px] font-semibold text-[#3B3630] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B6CFF]"
                       >
                         {question}
                       </button>
@@ -598,7 +612,7 @@ export function ProductChatWidget() {
               {/* Composer */}
               <form
                 onSubmit={handleSubmit}
-                className="shrink-0 bg-[#FAFAF8] border-t border-[#E5E0D8] px-3.5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                className="sm-liquid-glass-composer relative z-10 shrink-0 px-3.5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
               >
                 <div className="flex items-center gap-2">
                   <input
@@ -610,20 +624,20 @@ export function ProductChatWidget() {
                     placeholder="Ask how ScanMenu works..."
                     disabled={sending}
                     aria-label="Ask a question about ScanMenu"
-                    className="flex-1 min-w-0 rounded-full bg-[#F1EDE5] focus:bg-[#FFFEFC] border border-[#DDD7CB] focus:border-[#8B6CFF] px-4 py-2.5 text-[13.5px] text-[#161513] placeholder:text-[#80796F] focus:outline-none transition-colors disabled:opacity-60"
+                    className="sm-liquid-glass-input flex-1 min-w-0 rounded-full px-4 py-2.5 text-[13.5px] text-[#161513] placeholder:text-[#6E675E] focus:outline-none transition-all duration-200 disabled:opacity-60"
                   />
                   <button
                     type="submit"
                     disabled={sending || !input.trim()}
                     aria-label="Send message"
-                    className="h-10 w-10 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] disabled:bg-[#D8D2C6] disabled:text-[#8A8378] text-[#FAFAF8] flex items-center justify-center shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B6CFF]"
+                    className="sm-btn-primary sm-liquid-glass-send h-10 w-10 rounded-full disabled:text-[#78716A] disabled:hover:transform-none disabled:hover:shadow-none text-[#FAFAF8] flex items-center justify-center shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B6CFF]"
                   >
                     <Send className="w-4 h-4" />
                   </button>
                 </div>
 
                 {input.length >= 400 && (
-                  <p className="mt-1.5 text-right text-[10.5px] font-semibold text-[#7A746A] tabular-nums">
+                  <p className="mt-1.5 text-right text-[10.5px] font-semibold text-[#5E584F] tabular-nums">
                     {input.length}/{PRODUCT_CHAT_MAX_MESSAGE_LENGTH}
                   </p>
                 )}

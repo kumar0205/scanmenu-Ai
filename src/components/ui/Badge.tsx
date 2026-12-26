@@ -19,7 +19,7 @@ const variants: Record<BadgeVariant, string> = {
 
 export function Badge({ variant = 'gray', children, className }: BadgeProps) {
   return (
-    <span className={clsx('inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold select-none', variants[variant], className)}>
+    <span className={clsx('admin-badge inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold leading-tight select-none', variants[variant], className)}>
       {children}
     </span>
   );
