@@ -10,6 +10,7 @@ import {
   PRODUCT_CHAT_MAX_HISTORY_TURNS,
   type ProductChatHistoryTurn,
 } from '../../utils/productChatApi';
+import { useVisualViewportOverlay, isDesktopPointer } from '../../hooks/useMobileViewport';
 
 const STORAGE_KEY = 'scanmenu_product_ai_chat_v1';
 const MAX_STORED_MESSAGES = 40;
@@ -218,6 +219,7 @@ export function ProductChatWidget() {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const happyTimerRef = useRef<number | null>(null);
+  const { overlayStyle, isKeyboardOpen } = useVisualViewportOverlay(open, 640);
 
   useEffect(() => {
     saveStoredMessages(messages);
@@ -226,9 +228,20 @@ export function ProductChatWidget() {
   useEffect(() => {
     if (!open) return;
     scrollEndRef.current?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 160);
-    return () => window.clearTimeout(timer);
+    if (isDesktopPointer()) {
+      const timer = window.setTimeout(() => inputRef.current?.focus(), 160);
+      return () => window.clearTimeout(timer);
+    }
   }, [open, messages, sending, prefersReducedMotion]);
+
+  useEffect(() => {
+    if (open && isKeyboardOpen) {
+      const timer = window.setTimeout(() => {
+        scrollEndRef.current?.scrollIntoView({ behavior: 'auto' });
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
+  }, [open, isKeyboardOpen]);
 
   useEffect(() => {
     if (!open) return;
@@ -417,7 +430,10 @@ export function ProductChatWidget() {
       {/* Chat panel / mobile bottom sheet */}
       <AnimatePresence>
         {open && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-end sm:justify-end sm:p-6 pointer-events-none">
+          <div
+            style={overlayStyle}
+            className="fixed inset-x-0 top-0 bottom-0 z-50 flex items-end justify-center sm:items-end sm:justify-end sm:p-6 pointer-events-none"
+          >
             {/* Mobile backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
@@ -437,7 +453,9 @@ export function ProductChatWidget() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.97 }}
               transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
-              className="sm-liquid-glass-panel pointer-events-auto relative z-10 w-full sm:w-[404px] h-[86dvh] sm:h-[min(608px,calc(100dvh-3rem))] sm:rounded-[28px] rounded-t-[28px] flex flex-col overflow-hidden"
+              className={`sm-liquid-glass-panel pointer-events-auto relative z-10 w-full sm:w-[404px] ${
+                isKeyboardOpen ? 'h-full rounded-t-[20px]' : 'h-[82dvh] max-h-full rounded-t-[28px]'
+              } sm:h-[min(608px,calc(100dvh-3rem))] sm:rounded-[28px] flex flex-col overflow-hidden`}
             >
               {/* Subtle internal liquid tint blobs behind the glass (~30% intensity) */}
               <div
@@ -489,7 +507,7 @@ export function ProductChatWidget() {
               </header>
 
               {/* Message thread */}
-              <div className="relative z-10 flex-1 overflow-y-auto px-4 py-4 space-y-4 scanmenu-landing-scroll">
+              <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 scanmenu-landing-scroll">
                 {/* Welcome empty state */}
                 {messages.length === 0 && (
                   <div className="space-y-4 pt-1">
@@ -624,7 +642,7 @@ export function ProductChatWidget() {
                     placeholder="Ask how ScanMenu works..."
                     disabled={sending}
                     aria-label="Ask a question about ScanMenu"
-                    className="sm-liquid-glass-input flex-1 min-w-0 rounded-full px-4 py-2.5 text-[13.5px] text-[#161513] placeholder:text-[#6E675E] focus:outline-none transition-all duration-200 disabled:opacity-60"
+                    className="sm-liquid-glass-input flex-1 min-w-0 rounded-full px-4 py-2.5 text-base sm:text-[13.5px] text-[#161513] placeholder:text-[#6E675E] focus:outline-none transition-all duration-200 disabled:opacity-60"
                   />
                   <button
                     type="submit"

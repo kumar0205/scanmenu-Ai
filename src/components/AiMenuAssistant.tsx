@@ -8,6 +8,7 @@ import {
   type AiChatHistoryTurn,
   type AiOrderPayload,
 } from '../utils/aiApi';
+import { useVisualViewportOverlay, isDesktopPointer } from '../hooks/useMobileViewport';
 
 const AI_LOGO_PATH =
   'M22 64a28 26 0 0 1 56 0zM22 69h56a3.5 3.5 0 0 1 0 7H47L31 85l4-9H22a3.5 3.5 0 0 1 0-7zM50 14q2 10 12 12q-10 2-12 12q-2-10-12-12q10-2 12-12z';
@@ -289,6 +290,7 @@ export function AiMenuAssistant({
   const lastStorageKeyRef = useRef(storageKey);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const { overlayStyle, isKeyboardOpen } = useVisualViewportOverlay(open, 768);
 
   useEffect(() => {
     if (lastStorageKeyRef.current !== storageKey) {
@@ -313,12 +315,22 @@ export function AiMenuAssistant({
   }
 
   useEffect(() => {
-    if (open) {
-      scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (!open) return;
+    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (isDesktopPointer()) {
       const timer = window.setTimeout(() => inputRef.current?.focus(), 180);
       return () => window.clearTimeout(timer);
     }
   }, [open, messages, sending]);
+
+  useEffect(() => {
+    if (open && isKeyboardOpen) {
+      const timer = window.setTimeout(() => {
+        scrollEndRef.current?.scrollIntoView({ behavior: 'auto' });
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
+  }, [open, isKeyboardOpen]);
 
   const suggestions = autoOrderEnabled
     ? ['Best veg options?', 'Any combos or offers?', 'Popular dishes under 300?', 'Order 1 veg starter']
@@ -474,7 +486,10 @@ export function AiMenuAssistant({
       )}
 
       {open && (
-        <div className="fixed inset-0 z-[75] flex justify-center items-end md:items-end md:justify-end md:p-6 pointer-events-none">
+        <div
+          style={overlayStyle}
+          className="fixed inset-x-0 top-0 bottom-0 z-[75] flex justify-center items-end md:items-end md:justify-end md:p-6 pointer-events-none"
+        >
           <div
             className="absolute inset-0 bg-stone-950/55 md:bg-transparent pointer-events-auto"
             onClick={() => setOpen(false)}
@@ -482,7 +497,9 @@ export function AiMenuAssistant({
           <div
             role="dialog"
             aria-label={`${restaurantName} AI menu assistant`}
-            className="pointer-events-auto relative z-10 w-full max-w-[480px] md:w-[390px] h-[78dvh] md:h-[560px] bg-white rounded-t-3xl md:rounded-2xl shadow-2xl border border-stone-200 flex flex-col overflow-hidden"
+            className={`pointer-events-auto relative z-10 w-full max-w-[480px] md:w-[390px] ${
+              isKeyboardOpen ? 'h-full rounded-t-2xl' : 'h-[82dvh] max-h-full rounded-t-3xl'
+            } md:h-[min(560px,calc(100dvh-3rem))] md:rounded-2xl bg-white shadow-2xl border border-stone-200 flex flex-col overflow-hidden`}
           >
             {/* Header */}
             <div className="shrink-0 px-5 py-3.5 bg-stone-900 text-white flex items-center justify-between gap-3">
@@ -522,7 +539,7 @@ export function AiMenuAssistant({
             </div>
 
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-stone-50">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-3 bg-stone-50">
               {messages.length === 0 && (
                 <div className="space-y-4 pt-2 text-left">
                   <div className="rounded-2xl bg-white border border-stone-200 p-4 space-y-1.5">
@@ -621,7 +638,7 @@ export function AiMenuAssistant({
                   autoOrderEnabled ? 'Ask about dishes or place an order...' : 'Ask about dishes, prices, combos...'
                 }
                 disabled={sending}
-                className="flex-1 rounded-full bg-stone-100 border border-stone-200 focus:bg-white focus:border-amber-500 px-4 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none disabled:opacity-60"
+                className="flex-1 min-w-0 rounded-full bg-stone-100 border border-stone-200 focus:bg-white focus:border-amber-500 px-4 py-2.5 text-base sm:text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none disabled:opacity-60"
               />
               <button
                 type="submit"

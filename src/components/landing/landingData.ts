@@ -102,6 +102,7 @@ export const SAMPLE_MENU_DISHES: PreviewMenuDish[] = [
     price: 65,
     isVeg: true,
     description: 'Clay-oven flatbread topped with fresh roasted garlic and coriander butter.',
+    imageUrl: '/demo-menu/garlic-butter-naan.jpg',
   },
   {
     id: 'spice-item-13',
@@ -110,6 +111,7 @@ export const SAMPLE_MENU_DISHES: PreviewMenuDish[] = [
     price: 90,
     isVeg: true,
     description: 'Warm khoya dumplings soaked in cardamom saffron syrup.',
+    imageUrl: '/demo-menu/gulab-jamun.jpg',
   },
 ];
 

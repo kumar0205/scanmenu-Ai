@@ -154,7 +154,9 @@ export default function Orders() {
       toast.success(t('orders.updateStatus'));
     } catch (err) {
       console.error('Failed to update order status:', err);
-      toast.error('Failed to update order status');
+      const code = (err as { code?: string })?.code;
+      const msg = err instanceof Error ? err.message : '';
+      toast.error(code ? `Failed to update order status (${code})` : msg ? `Failed to update order status: ${msg}` : 'Failed to update order status');
     }
   }
 

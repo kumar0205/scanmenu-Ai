@@ -325,7 +325,21 @@ export const previewStore = {
   getItems(): MenuItem[] {
     ensureInitialized();
     const items = readStorage<MenuItem[]>(KEYS.items, () => DEFAULT_PREVIEW_ITEMS);
-    return [...items].sort((a, b) => (a.order || 0) - (b.order || 0));
+    // Backfill newly added default images for returning browsers with cached v1 items
+    let migrated = false;
+    const defaultImgById = new Map(DEFAULT_PREVIEW_ITEMS.map((d) => [d.id, d.imageUrl]));
+    const hydrated = items.map((item) => {
+      const fallbackImg = defaultImgById.get(item.id);
+      if ((!item.imageUrl || !item.imageUrl.trim()) && fallbackImg) {
+        migrated = true;
+        return { ...item, imageUrl: fallbackImg };
+      }
+      return item;
+    });
+    if (migrated) {
+      writeStorage(KEYS.items, hydrated);
+    }
+    return [...hydrated].sort((a, b) => (a.order || 0) - (b.order || 0));
   },
 
   subscribeItems(callback: (items: MenuItem[]) => void): () => void {
