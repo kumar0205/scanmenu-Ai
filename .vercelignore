@@ -6,8 +6,7 @@ dist
 server
 functions
 scripts
-menuaha.csv
-menu_prompt.txt
+docs/sample-menu
 README.md
 skills-lock.json
 
