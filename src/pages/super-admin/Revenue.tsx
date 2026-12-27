@@ -8,6 +8,7 @@ import {
 import { db } from '../../firebase/config';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import toast from 'react-hot-toast';
+import ScanMenuLoader from '../../components/ui/ScanMenuLoader';
 
 export default function Revenue() {
   const [orders, setOrders] = useState<any[]>([]);
@@ -99,11 +100,7 @@ export default function Revenue() {
   }, [stats]);
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[500px]">
-        <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
+    return <ScanMenuLoader fullScreen={false} />;
   }
 
   return (

@@ -7,6 +7,7 @@ import { doc, getDoc, collection, getDocs, query, limit, onSnapshot } from 'fire
 import { db } from '../firebase/config';
 import { previewStore } from '../lib/previewStore';
 import { isPreviewRestaurantId } from '../lib/previewData';
+import { isDemoWaiterSession, clearDemoWaiterSession } from '../firebase/staffAuth';
 
 interface AuthContextType {
   user: User | null;
@@ -15,6 +16,7 @@ interface AuthContextType {
   restaurantId: string | null;
   loading: boolean;
   setRestaurant: (r: Restaurant | null) => void;
+  setDemoRole: (role: 'owner' | 'waiter') => void;
   isDemo: boolean;
   globalStartDate: string;
   globalEndDate: string;
@@ -28,6 +30,7 @@ const AuthContext = createContext<AuthContextType>({
   restaurantId: null,
   loading: true,
   setRestaurant: () => {},
+  setDemoRole: () => {},
   isDemo: false,
   globalStartDate: '',
   globalEndDate: '',
@@ -80,6 +83,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (r && userRole === 'superAdmin') {
       localStorage.setItem('scanmenu_superadmin_active_restaurant', r.id);
     }
+  };
+
+  const setDemoRole = (role: 'owner' | 'waiter') => {
+    if (role === 'owner') {
+      clearDemoWaiterSession();
+    }
+    setUserRole(role);
   };
 
   useEffect(() => {
@@ -161,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.removeItem('scanmenu_user_role');
           localStorage.removeItem('scanmenu_user_restaurant');
           setIsDemo(true);
-          setUserRole('owner');
+          setUserRole(isDemoWaiterSession() ? 'waiter' : 'owner');
           setRestaurant(previewStore.getRestaurant());
           setLoading(false);
         }
@@ -204,7 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [restaurant?.id, isDemo]);
 
   return (
-    <AuthContext.Provider value={{ user, userRole, restaurant, restaurantId: restaurant?.id ?? null, loading, setRestaurant: handleSetRestaurant, isDemo, globalStartDate, globalEndDate, setGlobalDateRange }}>
+    <AuthContext.Provider value={{ user, userRole, restaurant, restaurantId: restaurant?.id ?? null, loading, setRestaurant: handleSetRestaurant, setDemoRole, isDemo, globalStartDate, globalEndDate, setGlobalDateRange }}>
       {children}
     </AuthContext.Provider>
   );

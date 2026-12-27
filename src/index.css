@@ -733,3 +733,135 @@ body {
     background: #F5F2EC;
   }
 }
+
+/* ==========================================================================
+   ScanMenu Route-Aware Loader
+   ========================================================================== */
+.sm-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  background: #FBFAF8;
+  font-family: Poppins, "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.sm-loader--inline {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  min-height: 460px;
+  width: 100%;
+  background: transparent;
+}
+
+.dark .sm-loader:not(.sm-loader--inline) {
+  background: #0B0F19;
+}
+
+.sm-frame {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  display: grid;
+  place-items: center;
+}
+
+.sm-frame i {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 4px solid #7C3AED;
+  animation: sm-focus 1.8s ease-in-out infinite;
+}
+
+.sm-frame i:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-width: 4px 0 0 4px;
+  border-radius: 12px 0 0 0;
+  --x: 6px;
+  --y: 6px;
+}
+
+.sm-frame i:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-width: 4px 4px 0 0;
+  border-radius: 0 12px 0 0;
+  --x: -6px;
+  --y: 6px;
+}
+
+.sm-frame i:nth-child(3) {
+  bottom: 0;
+  right: 0;
+  border-width: 0 4px 4px 0;
+  border-radius: 0 0 12px 0;
+  --x: -6px;
+  --y: -6px;
+}
+
+.sm-frame i:nth-child(4) {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 4px 4px;
+  border-radius: 0 0 0 12px;
+  --x: 6px;
+  --y: -6px;
+}
+
+.sm-frame .sm-logo,
+.sm-frame img {
+  width: 80px;
+  height: 80px;
+  border-radius: 18px;
+  box-shadow: 0 12px 32px rgba(124, 58, 237, 0.3);
+}
+
+.sm-scan {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 16px;
+  height: 3px;
+  border-radius: 3px;
+  background: #A78BFA;
+  box-shadow: 0 0 14px 4px rgba(139, 92, 246, 0.45);
+  animation: sm-scan 1.8s ease-in-out infinite;
+}
+
+.sm-text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #57524B;
+}
+
+.dark .sm-text {
+  color: #CBD5E1;
+}
+
+@keyframes sm-scan {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(97px); }
+}
+
+@keyframes sm-focus {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(var(--x), var(--y)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-frame i,
+  .sm-scan {
+    animation: none;
+  }
+  .sm-scan {
+    display: none;
+  }
+}

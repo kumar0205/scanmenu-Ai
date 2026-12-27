@@ -8,6 +8,7 @@ import { getOrder, submitRating, updateOrder } from '../../firebase/db';
 import { auth } from '../../firebase/config';
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
 import type { Order } from '../../types';
+import ScanMenuLoader from '../../components/ui/ScanMenuLoader';
 
 export default function RatingPage() {
   const { restaurantSlug, orderId } = useParams<{ restaurantSlug: string; orderId: string }>();
@@ -84,24 +85,7 @@ export default function RatingPage() {
   const showRewards = restaurant?.rewards?.active && stars >= 4;
 
   if (rLoading || oLoading) {
-    return (
-      <div className="min-h-screen bg-[#fafafa] flex items-center justify-center p-6">
-        <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-sm border border-gray-100 flex flex-col items-center">
-          <div className="w-14 h-14 rounded-full bg-stone-200 animate-pulse mb-3" />
-          <div className="h-6 w-48 bg-stone-200 rounded animate-pulse mb-2" />
-          <div className="h-4 w-40 bg-stone-200 rounded animate-pulse mb-6" />
-          
-          <div className="flex gap-3 mb-6">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="w-10 h-10 rounded-full bg-stone-200 animate-pulse" />
-            ))}
-          </div>
-
-          <div className="w-full h-24 bg-stone-100 rounded-xl mb-4 animate-pulse" />
-          <div className="w-full h-14 bg-stone-200 rounded-xl animate-pulse" />
-        </div>
-      </div>
-    );
+    return <ScanMenuLoader message="Loading rating page…" />;
   }
 
   if (!order) {

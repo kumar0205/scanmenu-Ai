@@ -15,6 +15,8 @@ import { formatTimeAgo, formatCurrency } from '../../utils/formatters';
 import { useNow } from '../../hooks/useNow';
 import { PlaceOrderModal } from '../../components/admin/PlaceOrderModal';
 import { Modal } from '../../components/ui/Modal';
+import { DeliveryIcon } from '../../components/ui/DeliveryIcon';
+import { DineInIcon } from '../../components/ui/DineInIcon';
 import toast from 'react-hot-toast';
 import type { Order } from '../../types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -216,7 +218,7 @@ export default function Orders() {
                     ? tab === 'extra' || tab === 'parcel'
                       ? 'bg-premium-warning/15 text-premium-warning border-premium-warning/30'
                       : 'bg-premium-primary/15 text-premium-primary border-premium-primary/30'
-                    : 'bg-slate-50 dark:bg-premium-bg border-slate-200 dark:border-premium-border text-slate-550 dark:text-premium-muted hover:text-slate-950 dark:hover:text-premium-text hover:border-slate-300 dark:hover:border-premium-muted/30'
+                    : 'bg-slate-50 dark:bg-premium-bg border-slate-200 dark:border-premium-border text-slate-500 dark:text-premium-muted hover:text-slate-950 dark:hover:text-premium-text hover:border-slate-300 dark:hover:border-premium-muted/30'
                 )}
               >
                 {tab === 'all' ? 'All' 
@@ -247,17 +249,17 @@ export default function Orders() {
                 setTypeFilter(e.target.value as 'all' | 'dinein' | 'delivery');
                 setActiveTab('all');
               }}
-              className="bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border text-slate-755 dark:text-premium-text hover:text-slate-950 dark:hover:text-premium-text text-xs font-bold rounded-xl px-4 py-2.5 focus:outline-none focus:border-premium-primary cursor-pointer transition select-none h-[38px]"
+              className="bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border text-slate-700 dark:text-premium-text hover:text-slate-950 dark:hover:text-premium-text text-xs font-bold rounded-xl px-4 py-2.5 focus:outline-none focus:border-premium-primary cursor-pointer transition select-none h-[38px]"
             >
               <option value="all" className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">All Types</option>
-              <option value="dinein" className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">🍽 Dine-In</option>
-              <option value="delivery" className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">🚴 Delivery</option>
+              <option value="dinein" className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">Dine-In</option>
+              <option value="delivery" className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">Delivery</option>
             </select>
 
             {/* Sort Order */}
             <button
               onClick={() => setSortOrder(prev => prev === 'latest' ? 'oldest' : 'latest')}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-slate-50 dark:bg-premium-bg text-slate-650 dark:text-premium-muted hover:text-slate-950 dark:hover:text-premium-text border border-slate-200 dark:border-premium-border transition h-[38px]"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-slate-50 dark:bg-premium-bg text-slate-600 dark:text-premium-muted hover:text-slate-950 dark:hover:text-premium-text border border-slate-200 dark:border-premium-border transition h-[38px]"
             >
               <ArrowUpDown className="w-3.5 h-3.5" />
               {sortOrder === 'latest' ? 'Latest First' : 'Oldest First'}
@@ -336,7 +338,17 @@ export default function Orders() {
                   <div className="space-y-0.5">
                     <p className="text-[10px] text-slate-400 dark:text-premium-muted font-bold uppercase tracking-wider">Channel & Type</p>
                     <p className="text-slate-900 dark:text-premium-text font-extrabold text-sm flex items-center gap-1.5 mt-0.5">
-                      <span>{openOrder.orderType === 'delivery' ? '🚴 Online Delivery' : `🍽️ Dine-In (Table ${openOrder.tableNumber})`}</span>
+                      {openOrder.orderType === 'delivery' ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <DeliveryIcon className="w-4 h-4 shrink-0" />
+                          <span>Online Delivery</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5">
+                          <DineInIcon className="w-4 h-4 shrink-0" />
+                          <span>{`Dine-In (Table ${openOrder.tableNumber})`}</span>
+                        </span>
+                      )}
                     </p>
                   </div>
                   <div className="flex flex-col items-end gap-1.5">
@@ -384,13 +396,13 @@ export default function Orders() {
                     </div>
                     <div className="text-xs space-y-1">
                       <p className="text-slate-900 dark:text-premium-text font-bold">{openOrder.address.name} ({openOrder.address.phone})</p>
-                      <p className="text-slate-650 dark:text-premium-muted leading-relaxed mt-1">{openOrder.address.address}, {openOrder.address.street}</p>
+                      <p className="text-slate-600 dark:text-premium-muted leading-relaxed mt-1">{openOrder.address.address}, {openOrder.address.street}</p>
                       {openOrder.address.landmark && (
                         <p className="text-slate-500 dark:text-premium-muted/70 italic mt-1 bg-amber-50 dark:bg-premium-bg/30 px-2 py-1 rounded border border-amber-100 dark:border-premium-border/20 w-fit">
                           Landmark: {openOrder.address.landmark}
                         </p>
                       )}
-                      <p className="text-slate-650 dark:text-premium-muted mt-1 font-semibold">{openOrder.address.town}</p>
+                      <p className="text-slate-600 dark:text-premium-muted mt-1 font-semibold">{openOrder.address.town}</p>
                     </div>
                   </div>
                 )}
@@ -538,7 +550,11 @@ function OrderCard({ order, allOrders, currency, onAdvance, onCancel, onShowDeta
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <p className="admin-num text-[14px] font-semibold text-slate-900 dark:text-premium-text whitespace-nowrap shrink-0 flex items-center gap-1">
-              <span>{order.orderType === 'delivery' ? '🚴' : '🍽️'}</span>
+              {order.orderType === 'delivery' ? (
+                <DeliveryIcon className="w-4 h-4 shrink-0" />
+              ) : (
+                <DineInIcon className="w-4 h-4 shrink-0" />
+              )}
               <span>#{getOrderNumber()}</span>
               {order.orderType !== 'delivery' && !(order.isParcel || order.tableNumber === 'Takeaway') && (
                 <span className="admin-row-text text-slate-500 dark:text-premium-muted text-[13px] ml-1">· Table {order.tableNumber}</span>
@@ -566,7 +582,7 @@ function OrderCard({ order, allOrders, currency, onAdvance, onCancel, onShowDeta
             )}
           </div>
           {order.customerName && !order.customerName.toLowerCase().includes('walk-in') && !order.customerName.toLowerCase().includes('walk in') && (
-            <p className="text-slate-550 dark:text-premium-muted text-xs mt-1.5 truncate font-semibold">{order.customerName}</p>
+            <p className="text-slate-500 dark:text-premium-muted text-xs mt-1.5 truncate font-semibold">{order.customerName}</p>
           )}
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0 select-none">

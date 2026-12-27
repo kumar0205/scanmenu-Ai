@@ -236,7 +236,7 @@ export default function Tables() {
       <div className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-6">
         {/* Table Management */}
         <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-xl p-5 shadow-sm dark:shadow-premium">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="text-slate-950 dark:text-premium-text font-semibold flex items-center gap-2"><Grid3X3 className="w-4 h-4 text-premium-primary" /> {t('header.title.tables')}</h3>
             <Button size="sm" onClick={() => setAddModal(true)}><Plus className="w-4 h-4" /> {t('tables.addTable')}</Button>
           </div>
@@ -249,8 +249,8 @@ export default function Tables() {
                   key={table.id}
                   onClick={() => setSelectedTable(table)}
                   className={`w-full aspect-square rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all duration-150 hover:scale-105 ${
-                    table.status === 'available' ? 'border-[#3b82f6] bg-[rgba(59, 130, 246,0.1)] text-[#3b82f6]' :
-                    table.status === 'occupied' ? 'border-[#f59e0b] bg-[rgba(245,158,11,0.1)] text-[#f59e0b]' :
+                    table.status === 'available' ? 'border-[#3b82f6] bg-[#3b82f6]/10 text-[#3b82f6]' :
+                    table.status === 'occupied' ? 'border-[#f59e0b] bg-[#f59e0b]/10 text-[#f59e0b]' :
                     'border-slate-200 dark:border-premium-border bg-slate-100 dark:bg-premium-bg text-slate-400 dark:text-premium-muted'
                   }`}
                 >
@@ -264,7 +264,7 @@ export default function Tables() {
 
         {/* QR Codes */}
         <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-xl p-5 shadow-sm dark:shadow-premium">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="text-slate-950 dark:text-premium-text font-semibold flex items-center gap-2"><QrCode className="w-4 h-4 text-premium-primary" /> {t('dashboard.qrCodes')}</h3>
             {tables.length > 0 && (
               <Button variant="outline" size="sm" onClick={handleDownloadAll} disabled={qrLoading}>
@@ -315,14 +315,14 @@ export default function Tables() {
                       <button
                         onClick={() => handleDownload(table)}
                         disabled={!qrSrc}
-                        className="flex-1 flex items-center justify-center gap-1 border border-slate-200 dark:border-premium-border text-slate-650 dark:text-premium-text hover:text-premium-primary hover:border-premium-primary disabled:opacity-40 disabled:cursor-not-allowed text-xs py-1.5 rounded-lg transition-colors"
+                        className="flex-1 flex items-center justify-center gap-1 border border-slate-200 dark:border-premium-border text-slate-600 dark:text-premium-text hover:text-premium-primary hover:border-premium-primary disabled:opacity-40 disabled:cursor-not-allowed text-xs py-1.5 rounded-lg transition-colors"
                       >
                         <Download className="w-3 h-3" /> PNG
                       </button>
                       <button
                         onClick={() => handlePrint(table)}
                         disabled={!qrSrc}
-                        className="flex-1 flex items-center justify-center gap-1 border border-slate-200 dark:border-premium-border text-slate-650 dark:text-premium-text hover:text-premium-primary hover:border-premium-primary disabled:opacity-40 disabled:cursor-not-allowed text-xs py-1.5 rounded-lg transition-colors"
+                        className="flex-1 flex items-center justify-center gap-1 border border-slate-200 dark:border-premium-border text-slate-600 dark:text-premium-text hover:text-premium-primary hover:border-premium-primary disabled:opacity-40 disabled:cursor-not-allowed text-xs py-1.5 rounded-lg transition-colors"
                       >
                         <Printer className="w-3 h-3" /> Print
                       </button>

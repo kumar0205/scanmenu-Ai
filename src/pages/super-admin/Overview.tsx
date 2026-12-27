@@ -8,6 +8,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import ScanMenuLoader from '../../components/ui/ScanMenuLoader';
 
 export default function Overview() {
   const [restaurants, setRestaurants] = useState<any[]>([]);
@@ -110,11 +111,7 @@ export default function Overview() {
   }, [stats]);
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[500px]">
-        <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
+    return <ScanMenuLoader fullScreen={false} />;
   }
 
   return (

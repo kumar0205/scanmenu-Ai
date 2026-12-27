@@ -505,7 +505,7 @@ export default function Menu() {
       <div className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-6">
         {/* Categories */}
         <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-xl p-5 shadow-sm dark:shadow-premium">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="text-slate-950 dark:text-premium-text font-semibold">Categories</h3>
             <Button variant="outline" size="sm" onClick={() => setCatModal(true)}>
               <FolderPlus className="w-4 h-4" /> {t('menu.addCategory')}
@@ -517,8 +517,8 @@ export default function Menu() {
               onClick={() => setActiveCategory('all')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-150 ${
                 activeCategory === 'all'
-                  ? 'bg-blue-50 dark:bg-blue-950/20 border border-blue-250 dark:border-blue-900/30 text-blue-600 dark:text-blue-400 font-bold'
-                  : 'bg-slate-55 dark:bg-premium-bg border border-slate-200 dark:border-premium-border text-slate-600 dark:text-premium-muted hover:text-slate-950 dark:hover:text-premium-text'
+                  ? 'bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/30 text-blue-600 dark:text-blue-400 font-bold'
+                  : 'bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border text-slate-600 dark:text-premium-muted hover:text-slate-950 dark:hover:text-premium-text'
               }`}
             >
               All
@@ -552,8 +552,8 @@ export default function Menu() {
                   onClick={() => setActiveCategory(cat.id)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-150 cursor-grab active:cursor-grabbing ${
                     activeCategory === cat.id
-                      ? 'bg-blue-50 dark:bg-blue-950/20 border border-blue-250 dark:border-blue-900/30 text-blue-600 dark:text-blue-400 font-bold'
-                      : 'bg-slate-55 dark:bg-premium-bg border border-slate-200 dark:border-premium-border text-slate-600 dark:text-premium-muted hover:text-slate-950 dark:hover:text-premium-text'
+                      ? 'bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/30 text-blue-600 dark:text-blue-400 font-bold'
+                      : 'bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border text-slate-600 dark:text-premium-muted hover:text-slate-950 dark:hover:text-premium-text'
                   } ${isDragging ? 'opacity-40 scale-95 border-dashed border-blue-500' : ''} ${
                     isOver ? 'border-blue-500 bg-blue-500/10 scale-105' : ''
                   }`}
@@ -572,7 +572,7 @@ export default function Menu() {
 
         {/* Menu Items */}
         <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-xl p-5 shadow-sm dark:shadow-premium">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="text-slate-950 dark:text-premium-text font-semibold">{t('dashboard.menuItems')} ({filtered.length})</h3>
             <div className="flex items-center gap-2 flex-wrap">
               {!isDemo && !isPreviewRestaurantId(restaurantId) && (
@@ -604,16 +604,16 @@ export default function Menu() {
               {filtered.map(item => {
                 const cat = categories.find(c => c.id === item.categoryId);
                 return (
-                  <div key={item.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-50 dark:hover:bg-premium-hover border-b border-slate-100 dark:border-premium-border/20 transition-colors duration-150 group">
-                    <div className="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 dark:bg-premium-bg shrink-0">
+                  <div key={item.id} className="flex flex-wrap sm:flex-nowrap items-center gap-3 p-3 rounded-lg hover:bg-slate-50 dark:hover:bg-premium-hover border-b border-slate-100 dark:border-premium-border/20 last:border-b-0 transition-colors duration-150 group">
+                    <div className="w-11 h-11 rounded-lg overflow-hidden bg-slate-100 dark:bg-premium-bg shrink-0">
                       {item.imageUrl ? (
                         <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-400 dark:text-premium-muted text-xs">No img</div>
+                        <div className="w-full h-full flex items-center justify-center text-slate-400 dark:text-premium-muted text-[10px]">No img</div>
                       )}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
+                    <div className="flex-1 min-w-[140px]">
+                      <div className="flex items-center gap-2 min-w-0">
                         <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${item.isVeg ? 'bg-[#22c55e]' : 'bg-[#ef4444]'}`} />
                         <span className="text-slate-900 dark:text-premium-text text-sm font-medium truncate">{item.name}</span>
                       </div>
@@ -621,15 +621,17 @@ export default function Menu() {
                         <p className="text-slate-500 dark:text-premium-muted text-xs truncate mt-0.5">{item.description}</p>
                       )}
                     </div>
-                    <span className="text-[#3b82f6] text-sm font-medium shrink-0">{currency}{item.price}</span>
-                    {cat && <span className="text-slate-500 dark:text-premium-muted text-xs bg-slate-100 dark:bg-premium-bg px-2 py-0.5 rounded-full shrink-0 hidden sm:inline">{cat.name}</span>}
-                    <Toggle checked={item.isAvailable} onChange={() => toggleAvailable(item)} />
-                    <button onClick={() => openEditItem(item)} className="p-1.5 rounded-md text-slate-400 dark:text-premium-muted hover:text-premium-primary hover:bg-slate-100 dark:hover:bg-premium-bg transition-colors md:opacity-0 md:group-hover:opacity-100 opacity-100">
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => handleDeleteItem(item)} className="p-1.5 rounded-md text-slate-400 dark:text-premium-muted hover:text-[#ef4444] hover:bg-slate-100 dark:hover:bg-premium-bg transition-colors md:opacity-0 md:group-hover:opacity-100 opacity-100">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-end pl-14 sm:pl-0 shrink-0">
+                      <span className="text-[#3b82f6] text-sm font-semibold tabular-nums mr-auto sm:mr-0">{currency}{item.price}</span>
+                      {cat && <span className="text-slate-500 dark:text-premium-muted text-xs bg-slate-100 dark:bg-premium-bg px-2 py-0.5 rounded-full shrink-0 hidden md:inline">{cat.name}</span>}
+                      <Toggle checked={item.isAvailable} onChange={() => toggleAvailable(item)} />
+                      <button type="button" onClick={() => openEditItem(item)} aria-label={`Edit ${item.name}`} className="p-1.5 rounded-md text-slate-400 dark:text-premium-muted hover:text-premium-primary hover:bg-slate-100 dark:hover:bg-premium-bg transition-colors opacity-100">
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button type="button" onClick={() => handleDeleteItem(item)} aria-label={`Delete ${item.name}`} className="p-1.5 rounded-md text-slate-400 dark:text-premium-muted hover:text-[#ef4444] hover:bg-slate-100 dark:hover:bg-premium-bg transition-colors opacity-100">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -676,7 +678,7 @@ export default function Menu() {
               </div>
               <div className="space-y-2 max-h-[200px] overflow-y-auto pr-1">
                 {(itemForm.comboPrices || []).map((cp, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
+                  <div key={idx} className="flex flex-wrap items-center gap-2">
                     <div className="flex-1 flex items-center gap-1.5">
                       <input
                         type="number"

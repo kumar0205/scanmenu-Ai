@@ -6,6 +6,7 @@ import { I18nProvider } from './context/I18nContext';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { SuperAdminLayout } from './components/layout/SuperAdminLayout';
 import { RoleGuard } from './components/layout/RoleGuard';
+import ScanMenuLoader from './components/ui/ScanMenuLoader';
 
 const Landing = lazy(() => import('./pages/Landing'));
 const Login = lazy(() => import('./pages/Login'));
@@ -32,11 +33,7 @@ const MenuPage = lazy(() => import('./pages/customer/MenuPage'));
 const RatingPage = lazy(() => import('./pages/customer/RatingPage'));
 const OrderSuccessPage = lazy(() => import('./pages/customer/OrderSuccessPage'));
 
-const GlobalLoader = () => (
-  <div className="min-h-screen flex flex-col items-center justify-center bg-warm-50/50 backdrop-blur-sm">
-    <div className="w-10 h-10 border-4 border-brand-500 border-t-transparent rounded-full animate-spin" />
-  </div>
-);
+const GlobalLoader = () => <ScanMenuLoader />;
 
 function RootRouteHandler() {
   const host = window.location.hostname;
@@ -78,17 +75,17 @@ export default function App() {
                 {/* Owner + SuperAdmin only */}
                 <Route element={<RoleGuard allowedRoles={['owner', 'superAdmin']} />}>
                   <Route path="dashboard" element={<Dashboard />} />
-                  <Route path="menu" element={<Menu />} />
-                  <Route path="tables" element={<Tables />} />
-                  <Route path="ratings" element={<Ratings />} />
                   <Route path="analytics" element={<Analytics />} />
                   <Route path="subscription" element={<Subscription />} />
                   <Route path="settings" element={<Settings />} />
                 </Route>
 
-                {/* Owner + Waiter */}
+                {/* Owner + SuperAdmin + Waiter */}
                 <Route element={<RoleGuard allowedRoles={['owner', 'superAdmin', 'waiter']} />}>
                   <Route path="orders" element={<Orders />} />
+                  <Route path="menu" element={<Menu />} />
+                  <Route path="tables" element={<Tables />} />
+                  <Route path="ratings" element={<Ratings />} />
                 </Route>
               </Route>
 

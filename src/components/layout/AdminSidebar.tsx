@@ -24,9 +24,9 @@ const navItems: ReadonlyArray<{
 }> = [
   { to: '/admin/dashboard', icon: LayoutDashboard, label: 'nav.dashboard',   roles: ['owner', 'superAdmin'] },
   { to: '/admin/orders',    icon: ClipboardList,     label: 'nav.orders',      roles: ['owner', 'superAdmin', 'waiter'], countKey: 'orders' },
-  { to: '/admin/menu',      icon: UtensilsCrossed,  label: 'nav.menu',        roles: ['owner', 'superAdmin'] },
-  { to: '/admin/tables',    icon: Grid3X3,           label: 'nav.tables',      roles: ['owner', 'superAdmin'] },
-  { to: '/admin/ratings',   icon: Star,              label: 'nav.ratings',     roles: ['owner', 'superAdmin'] },
+  { to: '/admin/menu',      icon: UtensilsCrossed,  label: 'nav.menu',        roles: ['owner', 'superAdmin', 'waiter'] },
+  { to: '/admin/tables',    icon: Grid3X3,           label: 'nav.tables',      roles: ['owner', 'superAdmin', 'waiter'] },
+  { to: '/admin/ratings',   icon: Star,              label: 'nav.ratings',     roles: ['owner', 'superAdmin', 'waiter'] },
   { to: '/admin/analytics', icon: TrendingUp,        label: 'nav.analytics',   roles: ['owner', 'superAdmin'] },
   { to: '/admin/settings',  icon: Settings,          label: 'nav.settings',    roles: ['owner', 'superAdmin'] },
 ];
@@ -46,7 +46,7 @@ interface AdminSidebarProps {
 
 export function AdminSidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse }: AdminSidebarProps) {
   const navigate = useNavigate();
-  const { restaurantId, userRole, isDemo } = useAuthContext();
+  const { restaurantId, userRole, isDemo, setDemoRole } = useAuthContext();
   const { orders } = useOrders(restaurantId);
   const { t } = useI18n();
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
@@ -63,6 +63,7 @@ export function AdminSidebar({ isOpen, onClose, isCollapsed = false, onToggleCol
 
   async function handleSignOut() {
     if (isDemo) {
+      setDemoRole('owner');
       navigate('/login');
       return;
     }
@@ -74,7 +75,7 @@ export function AdminSidebar({ isOpen, onClose, isCollapsed = false, onToggleCol
   return (
     <aside
       className={clsx(
-        'fixed left-0 top-0 h-screen bg-white dark:bg-premium-sidebar border-r border-slate-200 dark:border-premium-border flex flex-col z-40 transition-all duration-300 lg:translate-x-0 select-none shadow-sm dark:shadow-none',
+        'fixed left-0 top-0 h-screen h-[100dvh] bg-white dark:bg-premium-sidebar border-r border-slate-200 dark:border-premium-border flex flex-col z-[70] transition-all duration-300 lg:translate-x-0 select-none shadow-lg lg:shadow-sm dark:shadow-none',
         isCollapsed ? 'lg:w-20' : 'lg:w-64',
         isOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0'
       )}
@@ -92,7 +93,7 @@ export function AdminSidebar({ isOpen, onClose, isCollapsed = false, onToggleCol
         )}
         {!isCollapsed && isDemo && (
           <span className="ml-auto text-[10px] bg-premium-warning/15 text-premium-warning border border-premium-warning/30 px-2 py-0.5 rounded-full font-semibold shrink-0">
-            DEMO
+            {userRole === 'waiter' ? 'DEMO · Waiter' : 'DEMO'}
           </span>
         )}
         {!isCollapsed && !isDemo && roleBadge && (
@@ -182,7 +183,7 @@ export function AdminSidebar({ isOpen, onClose, isCollapsed = false, onToggleCol
           )}
         >
           <LogOut className="w-[18px] h-[18px] shrink-0" />
-          {!isCollapsed && <span className="font-semibold">{isDemo ? 'Owner Sign In' : t('nav.signOut')}</span>}
+          {!isCollapsed && <span className="font-semibold">{isDemo && userRole !== 'waiter' ? 'Owner Sign In' : t('nav.signOut')}</span>}
         </button>
       </div>
     </aside>

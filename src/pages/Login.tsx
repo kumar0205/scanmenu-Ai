@@ -84,7 +84,7 @@ const HIGHLIGHTS = [
 
 export default function Login() {
   const navigate = useNavigate();
-  const { user, userRole, loading: authLoading } = useAuthContext();
+  const { user, userRole, loading: authLoading, setDemoRole } = useAuthContext();
 
   const [role, setRole] = useState<RoleTab>('owner');
 
@@ -224,11 +224,22 @@ export default function Login() {
 
     setStaffLoading(true);
     try {
-      await validateAndSignInStaff(slug, 'waiter', cleanPin);
+      const result = await validateAndSignInStaff(slug, 'waiter', cleanPin);
+      if (result.isDemoWaiter) {
+        setDemoRole('waiter');
+        toast.success('Signed in as Demo Waiter.');
+        navigate('/admin/orders', { replace: true });
+        return;
+      }
       toast.success('Signed in.');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Sign in failed';
-      if (msg.includes('resource-exhausted')) {
+      if (
+        msg.includes('resource-exhausted') ||
+        msg.includes('not set up') ||
+        msg.includes('Missing or insufficient permissions') ||
+        msg.includes('Restaurant not found')
+      ) {
         setStaffErr(msg);
       } else if (msg.includes('permission-denied') || msg.includes('Invalid PIN')) {
         setStaffErr('Invalid PIN or restaurant code. Please try again.');
@@ -239,7 +250,7 @@ export default function Login() {
             : 'Waiter access is not set up for this restaurant yet.'
         );
       } else {
-        setStaffErr('Sign in failed. Please try again.');
+        setStaffErr(msg || 'Sign in failed. Please try again.');
       }
     } finally {
       setStaffLoading(false);

@@ -7,6 +7,7 @@ import { previewStore } from '../../lib/previewStore';
 import { PREVIEW_RESTAURANT_SLUG } from '../../lib/previewData';
 import toast from 'react-hot-toast';
 import { clsx } from 'clsx';
+import ScanMenuLoader from '../ui/ScanMenuLoader';
 
 export function AdminLayout() {
   const { user, userRole, loading, isDemo } = useAuthContext();
@@ -30,12 +31,16 @@ export function AdminLayout() {
     return () => window.removeEventListener('admin-open-sidebar', handler);
   }, []);
 
+  // Lock background scroll while mobile drawer is open
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [isSidebarOpen]);
+
   if (loading) {
-    return (
-      <div className="scanmenu-admin min-h-screen bg-slate-50 dark:bg-premium-bg flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-premium-primary border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
+    return <ScanMenuLoader />;
   }
 
   // In demo mode, always allow access
@@ -47,7 +52,7 @@ export function AdminLayout() {
       {/* Mobile Overlay */}
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/60 z-30 lg:hidden"
+          className="fixed inset-0 bg-black/60 backdrop-blur-[1px] z-[60] lg:hidden"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
@@ -62,7 +67,7 @@ export function AdminLayout() {
       
       {/* Main Content Area */}
       <main className={clsx(
-        "flex-1 min-h-screen overflow-y-auto transition-all duration-300",
+        "flex-1 min-w-0 min-h-screen transition-all duration-300",
         isCollapsed ? "lg:ml-20" : "lg:ml-64"
       )}>
         {isDemo && (

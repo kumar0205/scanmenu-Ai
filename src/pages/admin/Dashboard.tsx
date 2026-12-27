@@ -14,6 +14,8 @@ import { collection, query, onSnapshot } from 'firebase/firestore';
 import { previewStore } from '../../lib/previewStore';
 import { isPreviewRestaurantId } from '../../lib/previewData';
 import { formatCurrency, formatTimeAgo } from '../../utils/formatters';
+import { DeliveryIcon } from '../../components/ui/DeliveryIcon';
+import { DineInIcon } from '../../components/ui/DineInIcon';
 import { Badge, statusBadge } from '../../components/ui/Badge';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { AdminHeader } from '../../components/layout/AdminHeader';
@@ -285,11 +287,17 @@ export default function Dashboard() {
               <div className="flex gap-3 flex-wrap">
                 <div className="flex-1 min-w-[80px] bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-4 text-center">
                   <span className="admin-kpi !text-[28px] text-slate-900 dark:text-premium-text">{metricsLoading ? '--' : metrics.dineInCount}</span>
-                  <p className="text-[10px] text-slate-500 dark:text-premium-muted uppercase font-bold mt-1.5 tracking-wider">🍽️ Dine-In</p>
+                  <p className="text-[10px] text-slate-500 dark:text-premium-muted uppercase font-bold mt-1.5 tracking-wider inline-flex items-center justify-center gap-1">
+                    <DineInIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span>Dine-In</span>
+                  </p>
                 </div>
                 <div className="flex-1 min-w-[80px] bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-4 text-center">
                   <span className="admin-kpi !text-[28px] text-slate-900 dark:text-premium-text">{metricsLoading ? '--' : metrics.deliveryCount}</span>
-                  <p className="text-[10px] text-slate-500 dark:text-premium-muted uppercase font-bold mt-1.5 tracking-wider">🚴 Delivery</p>
+                  <p className="text-[10px] text-slate-500 dark:text-premium-muted uppercase font-bold mt-1.5 tracking-wider inline-flex items-center justify-center gap-1">
+                    <DeliveryIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span>Delivery</span>
+                  </p>
                 </div>
                 <div className="flex-1 min-w-[80px] bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-500/20 rounded-xl p-4 text-center">
                   <span className="admin-kpi !text-[28px] text-blue-700 dark:text-blue-400">{metricsLoading ? '--' : metrics.whatsappCount}</span>
@@ -371,7 +379,17 @@ export default function Dashboard() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                       <span className="admin-row-text text-slate-900 dark:text-premium-text whitespace-nowrap shrink-0 flex items-center gap-1.5">
-                        <span>{o.orderType === 'delivery' ? '🚴 Delivery' : `🍽️ Table ${o.tableNumber}`}</span>
+                        {o.orderType === 'delivery' ? (
+                          <span className="inline-flex items-center gap-1">
+                            <DeliveryIcon className="w-4 h-4 shrink-0" />
+                            <span>Delivery</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1">
+                            <DineInIcon className="w-4 h-4 shrink-0" />
+                            <span>{`Table ${o.tableNumber}`}</span>
+                          </span>
+                        )}
                       </span>
                       <span className="admin-num text-[13px] font-medium text-slate-500 dark:text-premium-muted truncate max-w-[150px] shrink-0">· {o.customerName}</span>
                       {o.items.some(i => i.isExtra) && (

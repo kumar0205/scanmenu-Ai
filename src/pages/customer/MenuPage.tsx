@@ -12,6 +12,7 @@ import { formatCurrency } from '../../utils/formatters';
 import type { MenuItem, Order, Category } from '../../types';
 import { useCartStore } from '../../store/useCartStore';
 import { BlurImage } from '../../components/ui/BlurImage';
+import ScanMenuLoader from '../../components/ui/ScanMenuLoader';
 import { placeOrderTransaction } from '../../firebase/placeOrderTransaction';
 import { DeliveryCheckout } from '../../components/DeliveryCheckout';
 import { DeliveryTracker } from '../../components/DeliveryTracker';
@@ -731,70 +732,7 @@ export default function MenuPage() {
   const loading = rLoading || mLoading;
 
   if (rLoading) {
-    return (
-      <div className="min-h-screen bg-stone-50 font-sans antialiased text-stone-900 flex justify-center">
-        <div className="w-full max-w-[480px] bg-stone-50 min-h-screen relative">
-          {/* Skeleton Header */}
-          <header className="fixed top-0 inset-x-0 z-40 bg-stone-50/90 backdrop-blur-md border-b border-stone-200">
-            <div className="max-w-[480px] mx-auto px-5 py-3 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-full bg-stone-200 animate-pulse" />
-                <div className="space-y-1.5">
-                  <div className="h-3.5 w-32 bg-stone-200 rounded-full animate-pulse" />
-                  <div className="h-2.5 w-20 bg-stone-200 rounded-full animate-pulse" />
-                </div>
-              </div>
-              <div className="h-9 w-9 rounded-full bg-stone-200 animate-pulse" />
-            </div>
-          </header>
-
-          {/* Skeleton Hero */}
-          <div className="relative pt-15">
-            <div className="h-[280px] bg-stone-200 animate-pulse" />
-            <div className="absolute bottom-5 left-5 right-5 space-y-2">
-              <div className="flex gap-2">
-                <div className="h-5 w-20 bg-white/30 rounded-full animate-pulse" />
-                <div className="h-5 w-20 bg-white/30 rounded-full animate-pulse" />
-              </div>
-              <div className="h-8 w-48 bg-white/30 rounded-lg animate-pulse" />
-              <div className="h-4 w-64 bg-white/30 rounded animate-pulse" />
-            </div>
-          </div>
-
-          {/* Skeleton Filter Pills */}
-          <div className="px-5 py-2.5 border-b border-stone-200/60 flex gap-2">
-            {[80, 60, 80, 70].map((w, i) => (
-              <div key={i} className={`h-7 bg-stone-200 rounded-full animate-pulse`} style={{ width: w }} />
-            ))}
-          </div>
-
-          {/* Skeleton Category Nav */}
-          <div className="px-5 py-2.5 border-b border-stone-200 flex gap-2">
-            {[40, 70, 55, 80, 60].map((w, i) => (
-              <div key={i} className="h-7 bg-stone-200 rounded-full animate-pulse" style={{ width: w }} />
-            ))}
-          </div>
-
-          {/* Skeleton Item Cards */}
-          <div className="px-5 pt-8 pb-24 space-y-4">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex gap-3 bg-white border border-stone-100 rounded-2xl p-4">
-                <div className="flex-1 space-y-2">
-                  <div className="h-4 w-2/3 bg-stone-200 rounded animate-pulse" />
-                  <div className="h-3 w-full bg-stone-100 rounded animate-pulse" />
-                  <div className="h-3 w-4/5 bg-stone-100 rounded animate-pulse" />
-                  <div className="flex items-center justify-between pt-2">
-                    <div className="h-5 w-16 bg-stone-200 rounded animate-pulse" />
-                    <div className="h-8 w-20 bg-stone-200 rounded-full animate-pulse" />
-                  </div>
-                </div>
-                <div className="h-24 w-24 rounded-xl bg-stone-200 animate-pulse shrink-0" />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
+    return <ScanMenuLoader message="Loading your menu…" />;
   }
 
   if (notFound) {

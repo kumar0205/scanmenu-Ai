@@ -1,5 +1,6 @@
 import { Outlet, NavLink, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { ScanMenuLogo } from '../ui/ScanMenuLogo';
+import ScanMenuLoader from '../ui/ScanMenuLoader';
 import {
   Store, Bell, LogOut, Search, UserCircle, Menu as MenuIcon, X,
   LayoutDashboard, Users, Receipt, TrendingUp, Settings
@@ -43,7 +44,7 @@ export function SuperAdminLayout() {
   ];
 
   if (loading) {
-    return <div className="scanmenu-admin min-h-screen bg-gray-50 flex items-center justify-center">Loading...</div>;
+    return <ScanMenuLoader />;
   }
 
   if (!user || userRole !== 'superAdmin') {

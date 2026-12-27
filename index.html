@@ -22,49 +22,72 @@
   <body>
     <div id="root">
       <style>
-        .scanmenu-loader-container {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          height: 100vh;
-          width: 100vw;
-          background-color: #f5f5f4; /* stone-50 */
-          position: fixed;
-          top: 0;
-          left: 0;
-          z-index: 9999;
-          font-family: system-ui, -apple-system, sans-serif;
-          flex-direction: column;
-          gap: 16px;
-        }
-        .scanmenu-spinner {
-          width: 40px;
-          height: 40px;
-          border: 3px solid rgba(217, 119, 6, 0.2); /* amber-600 with opacity */
-          border-top-color: #d97706; /* amber-600 */
-          border-radius: 50%;
-          animation: scanmenu-spin 1s linear infinite;
-        }
-        @keyframes scanmenu-spin {
-          to { transform: rotate(360deg); }
-        }
-        .scanmenu-text {
-          color: #78716c; /* stone-500 */
-          font-size: 14px;
-          font-weight: 600;
-          letter-spacing: 0.05em;
-          text-transform: uppercase;
-          animation: scanmenu-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-        }
-        @keyframes scanmenu-pulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: .5; }
-        }
+        .sm-loader{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:#FBFAF8;font-family:Poppins,"Plus Jakarta Sans",system-ui,sans-serif}
+        .sm-loader.sm-dark{background:#0B0F19}
+        .sm-frame{position:relative;width:132px;height:132px;display:grid;place-items:center}
+        .sm-frame i{position:absolute;width:28px;height:28px;border:4px solid #7C3AED;animation:sm-focus 1.8s ease-in-out infinite}
+        .sm-frame i:nth-child(1){top:0;left:0;border-width:4px 0 0 4px;border-radius:12px 0 0 0;--x:6px;--y:6px}
+        .sm-frame i:nth-child(2){top:0;right:0;border-width:4px 4px 0 0;border-radius:0 12px 0 0;--x:-6px;--y:6px}
+        .sm-frame i:nth-child(3){bottom:0;right:0;border-width:0 4px 4px 0;border-radius:0 0 12px 0;--x:-6px;--y:-6px}
+        .sm-frame i:nth-child(4){bottom:0;left:0;border-width:0 0 4px 4px;border-radius:0 0 0 12px;--x:6px;--y:-6px}
+        .sm-frame img{width:80px;height:80px;border-radius:18px;box-shadow:0 12px 32px rgba(124,58,237,.3)}
+        .sm-scan{position:absolute;left:10px;right:10px;top:16px;height:3px;border-radius:3px;background:#A78BFA;box-shadow:0 0 14px 4px rgba(139,92,246,.45);animation:sm-scan 1.8s ease-in-out infinite}
+        .sm-text{margin:0;font-size:15px;font-weight:600;color:#57524B}
+        .sm-loader.sm-dark .sm-text{color:#CBD5E1}
+        @keyframes sm-scan{0%,100%{transform:translateY(0)}50%{transform:translateY(97px)}}
+        @keyframes sm-focus{0%,100%{transform:translate(0,0)}50%{transform:translate(var(--x),var(--y))}}
+        @media (prefers-reduced-motion:reduce){.sm-frame i,.sm-scan{animation:none}.sm-scan{display:none}}
       </style>
-      <div class="scanmenu-loader-container">
-        <div class="scanmenu-spinner"></div>
-        <div class="scanmenu-text">Loading ScanMenu...</div>
+      <div class="sm-loader" role="status" aria-live="polite" id="sm-boot-loader">
+        <div class="sm-frame" aria-hidden="true">
+          <i></i><i></i><i></i><i></i>
+          <img src="/scanmenu-logo.svg" alt="" />
+          <span class="sm-scan"></span>
+        </div>
+        <p class="sm-text" id="sm-boot-text">Loading ScanMenu…</p>
       </div>
+      <script>
+        (function () {
+          try {
+            if (localStorage.getItem('theme') === 'dark') {
+              document.getElementById('sm-boot-loader').classList.add('sm-dark');
+            }
+            var p = location.pathname.replace(/\/+$/, '') || '/';
+            var map = {
+              '/': 'Loading ScanMenu…',
+              '/login': 'Loading sign in…',
+              '/admin': 'Loading dashboard…',
+              '/admin/dashboard': 'Loading dashboard…',
+              '/admin/orders': 'Loading orders…',
+              '/admin/menu': 'Loading menu items…',
+              '/admin/tables': 'Loading tables & QR codes…',
+              '/admin/ratings': 'Loading ratings…',
+              '/admin/analytics': 'Loading analytics…',
+              '/admin/subscription': 'Loading subscription…',
+              '/admin/settings': 'Loading settings…',
+              '/super-admin': 'Loading platform overview…',
+              '/super-admin/login': 'Loading admin sign in…',
+              '/super-admin/overview': 'Loading platform overview…',
+              '/super-admin/restaurants': 'Loading restaurants…',
+              '/super-admin/owners': 'Loading owners…',
+              '/super-admin/orders': 'Loading platform orders…',
+              '/super-admin/revenue': 'Loading revenue…',
+              '/super-admin/settings': 'Loading platform settings…'
+            };
+            var msg = map[p];
+            if (!msg) {
+              if (p.indexOf('/admin/') === 0) msg = 'Loading admin panel…';
+              else if (p.indexOf('/super-admin/') === 0) msg = 'Loading super admin…';
+              else if (/^\/[^/]+\/success\/[^/]+$/.test(p)) msg = 'Loading your order…';
+              else if (/^\/[^/]+\/rate\/[^/]+$/.test(p)) msg = 'Loading rating page…';
+              else if (/^\/[^/]+$/.test(p)) msg = 'Loading your menu…';
+              else msg = 'Loading ScanMenu…';
+            }
+            var el = document.getElementById('sm-boot-text');
+            if (el) el.textContent = msg;
+          } catch (e) {}
+        })();
+      </script>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { CheckCircle2, Utensils, ReceiptText, ChefHat } from 'lucide-react';
 import { useRestaurant } from '../../hooks/useRestaurant';
+import ScanMenuLoader from '../../components/ui/ScanMenuLoader';
 
 export default function OrderSuccessPage() {
   const { restaurantSlug, orderId } = useParams<{ restaurantSlug: string; orderId: string }>();
@@ -24,19 +25,7 @@ export default function OrderSuccessPage() {
   };
   
   if (loading) {
-    return (
-      <div className="min-h-screen bg-stone-50 flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-full max-w-md bg-white rounded-[32px] p-8 shadow-2xl shadow-stone-200/50 border border-stone-100 flex flex-col items-center">
-          <div className="w-24 h-24 rounded-full bg-stone-200 animate-pulse mb-8" />
-          <div className="h-8 w-48 bg-stone-200 rounded animate-pulse mb-4" />
-          <div className="h-4 w-64 bg-stone-200 rounded animate-pulse mb-2" />
-          <div className="h-4 w-56 bg-stone-200 rounded animate-pulse mb-8" />
-          <div className="w-full h-20 bg-stone-100 rounded-2xl mb-8 animate-pulse" />
-          <div className="w-full h-14 bg-stone-200 rounded-xl mb-3 animate-pulse" />
-          <div className="w-full h-14 bg-stone-100 rounded-xl animate-pulse" />
-        </div>
-      </div>
-    );
+    return <ScanMenuLoader message="Loading your order…" />;
   }
 
   return (

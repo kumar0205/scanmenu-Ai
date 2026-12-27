@@ -173,7 +173,7 @@ service cloud.firestore {
           request.resource.data.ratingSubmitted == true;
       }
       match /ratings/{ratingId} { 
-        allow read: if isDemoRestaurant(restaurantId) || (request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin())); 
+        allow read: if isDemoRestaurant(restaurantId) || (request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin() || isWaiter(restaurantId))); 
         allow create: if isDemoRestaurant(restaurantId) || (
           request.auth != null &&
           get(/databases/$(database)/documents/restaurants/$(restaurantId)/orders/$(request.resource.data.orderId)).data.customerId == request.auth.uid &&

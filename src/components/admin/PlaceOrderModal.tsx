@@ -3,6 +3,7 @@ import { Search, Plus, Minus, Loader2, ShoppingBag, Trash2 } from 'lucide-react'
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
+import { DineInIcon } from '../ui/DineInIcon';
 import { useAuthContext } from '../../context/AuthContext';
 import { useMenu } from '../../hooks/useMenu';
 import { subscribeToTables } from '../../firebase/db';
@@ -432,8 +433,8 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                             className="w-16 h-16 rounded-xl object-cover border border-slate-100 dark:border-premium-border/50 shrink-0"
                           />
                         ) : (
-                          <div className="w-16 h-16 rounded-xl bg-slate-50 dark:bg-[#1a1a1a] border border-slate-200 dark:border-premium-border flex items-center justify-center text-xl shrink-0 select-none">
-                            🍽️
+                          <div className="w-16 h-16 rounded-xl bg-slate-50 dark:bg-[#1a1a1a] border border-slate-200 dark:border-premium-border flex items-center justify-center text-slate-400 dark:text-premium-muted shrink-0 select-none">
+                            <DineInIcon className="w-6 h-6" />
                           </div>
                         )}
                         <div className="min-w-0 flex-1 space-y-1">
