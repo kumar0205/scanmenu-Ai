@@ -34,6 +34,12 @@ import { AdminHeader } from '../../components/layout/AdminHeader';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useAuthContext } from '../../context/AuthContext';
 import { useAnalyticsStore } from '../../store/useAnalyticsStore';
+import {
+  subscribeToAnalyticsOrders,
+  computeDayAnalyticsFromOrders,
+  computeMonthAnalyticsFromOrders,
+} from '../../firebase/analyticsDb';
+import { isPreviewRestaurantId } from '../../lib/previewData';
 import { formatCurrency } from '../../utils/formatters';
 import type { DayAnalytics, MonthAnalytics } from '../../types';
 import * as insightsEngine from '../../utils/analyticsInsights';
@@ -65,24 +71,39 @@ export default function Analytics() {
   const [catToggle, setCatToggle] = useState<'revenue' | 'items'>('revenue');
   const [itemToggle, setItemToggle] = useState<'count' | 'revenue'>('count');
 
-  // Zustand Store (subscribe reactively so instant static demo updates re-render)
+  // Zustand Store (restaurant-scoped keys + real-time order subscriptions)
   const {
     dayData: dayDataMap,
     weekData: weekDataMap,
     monthData: monthDataMap,
+    ensureRestaurant,
     getDayData,
     getWeekData,
     getMonthData,
+    setDayData,
+    setWeekData,
+    setMonthData,
     loading,
   } = useAnalyticsStore();
 
   // Selected Month formatted as YYYY-MM
   const selectedMonth = useMemo(() => selectedDate.slice(0, 7), [selectedDate]);
 
+  const yesterdayDateStr = useMemo(() => {
+    const d = new Date(`${selectedDate}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().split('T')[0];
+  }, [selectedDate]);
+
+  const prevMonthStrVal = useMemo(() => {
+    const [year, month] = selectedMonth.split('-').map(Number);
+    return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`;
+  }, [selectedMonth]);
+
   // Generate date list for Last 7 Days (Week view)
   const weekDates = useMemo(() => {
     const dates = [];
-    const baseDate = new Date(selectedDate);
+    const baseDate = new Date(`${selectedDate}T00:00:00Z`);
     for (let i = 6; i >= 0; i--) {
       const d = new Date(baseDate.getTime() - i * 24 * 60 * 60 * 1000);
       dates.push(d.toISOString().split('T')[0]);
@@ -93,7 +114,7 @@ export default function Analytics() {
   // Generate date list for Previous 7 Days (Week view comparison)
   const prevWeekDates = useMemo(() => {
     const dates = [];
-    const baseDate = new Date(selectedDate);
+    const baseDate = new Date(`${selectedDate}T00:00:00Z`);
     for (let i = 13; i >= 7; i--) {
       const d = new Date(baseDate.getTime() - i * 24 * 60 * 60 * 1000);
       dates.push(d.toISOString().split('T')[0]);
@@ -101,51 +122,145 @@ export default function Analytics() {
     return dates;
   }, [selectedDate]);
 
-  // Trigger data fetching on state changes (cached automatically in Zustand store)
+  // Subscribe LIVE to real orders so both demo and real restaurants stay in exact sync
   useEffect(() => {
     if (!restaurantId) return;
+    ensureRestaurant(restaurantId);
+    const isDemoRest = isPreviewRestaurantId(restaurantId);
 
     if (activeTab === 'day') {
-      getDayData(restaurantId, selectedDate);
-      // Also fetch yesterday to populate periodComparison insight
-      const yesterdayDate = new Date(new Date(selectedDate).getTime() - 24 * 60 * 60 * 1000)
-        .toISOString().split('T')[0];
-      getDayData(restaurantId, yesterdayDate);
-    } else if (activeTab === 'week') {
-      getWeekData(restaurantId, weekDates);
-      getWeekData(restaurantId, prevWeekDates);
-    } else if (activeTab === 'month') {
-      getMonthData(restaurantId, selectedMonth);
-      // Fetch previous month for pacing projection
-      const [year, month] = selectedMonth.split('-').map(Number);
-      const prevMonthStr = month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`;
-      getMonthData(restaurantId, prevMonthStr);
+      const unsub = subscribeToAnalyticsOrders(
+        restaurantId,
+        yesterdayDateStr,
+        selectedDate,
+        (orders) => {
+          const todayComputed = computeDayAnalyticsFromOrders(selectedDate, orders);
+          const yestComputed = computeDayAnalyticsFromOrders(yesterdayDateStr, orders);
+          if (todayComputed || isDemoRest) {
+            setDayData(restaurantId, selectedDate, todayComputed);
+          } else {
+            void getDayData(restaurantId, selectedDate, true);
+          }
+          if (yestComputed || isDemoRest) {
+            setDayData(restaurantId, yesterdayDateStr, yestComputed);
+          } else {
+            void getDayData(restaurantId, yesterdayDateStr, true);
+          }
+        },
+        () => {
+          void getDayData(restaurantId, selectedDate, true);
+          void getDayData(restaurantId, yesterdayDateStr, true);
+        }
+      );
+      return unsub;
     }
-  }, [restaurantId, activeTab, selectedDate, weekDates, prevWeekDates, selectedMonth]);
 
-  // Resolve Store Data (Zustand state keys)
-  const dayData = useMemo(() => dayDataMap[selectedDate] || null, [dayDataMap, selectedDate]);
-  
-  const yesterdayDateStr = useMemo(() => {
-    return new Date(new Date(selectedDate).getTime() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-  }, [selectedDate]);
-  const yesterdayData = useMemo(() => dayDataMap[yesterdayDateStr] || null, [dayDataMap, yesterdayDateStr]);
+    if (activeTab === 'week') {
+      const unsub = subscribeToAnalyticsOrders(
+        restaurantId,
+        prevWeekDates[0],
+        weekDates[weekDates.length - 1],
+        (orders) => {
+          const currentWeekComputed = weekDates
+            .map((d) => computeDayAnalyticsFromOrders(d, orders))
+            .filter((d): d is DayAnalytics => d !== null);
+          const prevWeekComputed = prevWeekDates
+            .map((d) => computeDayAnalyticsFromOrders(d, orders))
+            .filter((d): d is DayAnalytics => d !== null);
 
-  const weekDataArray = useMemo(() => weekDataMap[weekDates.join('_')] || [], [weekDataMap, weekDates]);
-  const prevWeekDataArray = useMemo(() => weekDataMap[prevWeekDates.join('_')] || [], [weekDataMap, prevWeekDates]);
+          if (currentWeekComputed.length > 0 || isDemoRest) {
+            setWeekData(restaurantId, weekDates, currentWeekComputed);
+          } else {
+            void getWeekData(restaurantId, weekDates, true);
+          }
+          if (prevWeekComputed.length > 0 || isDemoRest) {
+            setWeekData(restaurantId, prevWeekDates, prevWeekComputed);
+          } else {
+            void getWeekData(restaurantId, prevWeekDates, true);
+          }
+        },
+        () => {
+          void getWeekData(restaurantId, weekDates, true);
+          void getWeekData(restaurantId, prevWeekDates, true);
+        }
+      );
+      return unsub;
+    }
 
-  const monthData = useMemo(() => monthDataMap[selectedMonth] || null, [monthDataMap, selectedMonth]);
+    const unsub = subscribeToAnalyticsOrders(
+      restaurantId,
+      `${prevMonthStrVal}-01`,
+      `${selectedMonth}-31`,
+      (orders) => {
+        const curMonthComputed = computeMonthAnalyticsFromOrders(selectedMonth, orders);
+        const prevMonthComputed = computeMonthAnalyticsFromOrders(prevMonthStrVal, orders);
+        if (curMonthComputed || isDemoRest) {
+          setMonthData(restaurantId, selectedMonth, curMonthComputed);
+        } else {
+          void getMonthData(restaurantId, selectedMonth, true);
+        }
+        if (prevMonthComputed || isDemoRest) {
+          setMonthData(restaurantId, prevMonthStrVal, prevMonthComputed);
+        } else {
+          void getMonthData(restaurantId, prevMonthStrVal, true);
+        }
+      },
+      () => {
+        void getMonthData(restaurantId, selectedMonth, true);
+        void getMonthData(restaurantId, prevMonthStrVal, true);
+      }
+    );
+    return unsub;
+  }, [
+    restaurantId,
+    activeTab,
+    selectedDate,
+    yesterdayDateStr,
+    weekDates,
+    prevWeekDates,
+    selectedMonth,
+    prevMonthStrVal,
+    ensureRestaurant,
+    getDayData,
+    getWeekData,
+    getMonthData,
+    setDayData,
+    setWeekData,
+    setMonthData,
+  ]);
 
-  const prevMonthStrVal = useMemo(() => {
-    const [year, month] = selectedMonth.split('-').map(Number);
-    return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`;
-  }, [selectedMonth]);
-  const prevMonthData = useMemo(() => monthDataMap[prevMonthStrVal] || null, [monthDataMap, prevMonthStrVal]);
+  // Resolve Store Data (restaurant-scoped Zustand state keys)
+  const dayData = useMemo(
+    () => (restaurantId ? dayDataMap[`${restaurantId}::${selectedDate}`] || null : null),
+    [dayDataMap, restaurantId, selectedDate]
+  );
+  const yesterdayData = useMemo(
+    () => (restaurantId ? dayDataMap[`${restaurantId}::${yesterdayDateStr}`] || null : null),
+    [dayDataMap, restaurantId, yesterdayDateStr]
+  );
 
-  // Navigation handlers
+  const weekDataArray = useMemo(
+    () => (restaurantId ? weekDataMap[`${restaurantId}::${weekDates.join('_')}`] || [] : []),
+    [weekDataMap, restaurantId, weekDates]
+  );
+  const prevWeekDataArray = useMemo(
+    () => (restaurantId ? weekDataMap[`${restaurantId}::${prevWeekDates.join('_')}`] || [] : []),
+    [weekDataMap, restaurantId, prevWeekDates]
+  );
+
+  const monthData = useMemo(
+    () => (restaurantId ? monthDataMap[`${restaurantId}::${selectedMonth}`] || null : null),
+    [monthDataMap, restaurantId, selectedMonth]
+  );
+  const prevMonthData = useMemo(
+    () => (restaurantId ? monthDataMap[`${restaurantId}::${prevMonthStrVal}`] || null : null),
+    [monthDataMap, restaurantId, prevMonthStrVal]
+  );
+
+  // Navigation handlers (UTC-safe)
   const adjustDate = (days: number) => {
-    const d = new Date(selectedDate);
-    d.setDate(d.getDate() + days);
+    const d = new Date(`${selectedDate}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
     setSelectedDate(d.toISOString().split('T')[0]);
   };
 
@@ -399,7 +514,7 @@ function DayViewLayout({
 
     // Rule 1: Period comparison today vs yesterday
     if (yesterday && yesterday.totalRevenue) {
-      const comparison = insightsEngine.getPeriodComparisonInsight(totalRevenue, yesterday.totalRevenue);
+      const comparison = insightsEngine.getPeriodComparisonInsight(totalRevenue, yesterday.totalRevenue, currency);
       if (comparison) list.push(comparison);
     }
 
@@ -412,12 +527,13 @@ function DayViewLayout({
         const rev = data.topItemsRevenue?.[name] || 0;
         acc[name] = qty > 0 ? Math.round(rev / qty) : 0;
         return acc;
-      }, {} as Record<string, number>)
+      }, {} as Record<string, number>),
+      currency
     );
     if (economics) list.push(economics);
 
     return list;
-  }, [data, yesterday, totalRevenue, isDocEmpty]);
+  }, [data, yesterday, totalRevenue, isDocEmpty, currency]);
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -571,7 +687,7 @@ function DayViewLayout({
                           {insight.icon === 'award' && <Award className="w-4 h-4" />}
                         </div>
                         <div>
-                          <h4 className="text-white font-semibold text-sm leading-snug">{insight.title}</h4>
+                          <h4 className="text-slate-900 dark:text-white font-semibold text-sm leading-snug">{insight.title}</h4>
                           <p className="text-[#a1a1aa] text-xs mt-0.5">{insight.sub}</p>
                         </div>
                       </div>
@@ -717,7 +833,7 @@ function WeekViewLayout({
 
     // Rule 1: Period comparison this week vs previous week
     if (prevRevenue > 0) {
-      const comparison = insightsEngine.getPeriodComparisonInsight(totalRevenue, prevRevenue);
+      const comparison = insightsEngine.getPeriodComparisonInsight(totalRevenue, prevRevenue, currency);
       if (comparison) list.push(comparison);
     }
 
@@ -728,7 +844,7 @@ function WeekViewLayout({
       const thisDoc = data.find(doc => doc.dayOfWeek === d);
       weekdayAverages[d] = thisDoc ? thisDoc.totalRevenue || 0 : 0;
     });
-    const extremes = insightsEngine.getWeekdayExtremesInsight(weekdayAverages);
+    const extremes = insightsEngine.getWeekdayExtremesInsight(weekdayAverages, currency);
     if (extremes) list.push(extremes);
 
     // Rule 3: Weekend concentration
@@ -755,11 +871,11 @@ function WeekViewLayout({
       return acc;
     }, {} as Record<string, number>);
 
-    const economics = insightsEngine.getItemEconomicsInsight(aggregateTop, {}, itemPrices);
+    const economics = insightsEngine.getItemEconomicsInsight(aggregateTop, {}, itemPrices, currency);
     if (economics) list.push(economics);
 
     return list;
-  }, [data, prevRevenue, totalRevenue, isDocEmpty]);
+  }, [data, prevRevenue, totalRevenue, isDocEmpty, currency]);
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -917,7 +1033,7 @@ function WeekViewLayout({
                           {insight.icon === 'award' && <Award className="w-4 h-4" />}
                         </div>
                         <div>
-                          <h4 className="text-white font-semibold text-sm leading-snug">{insight.title}</h4>
+                          <h4 className="text-slate-900 dark:text-white font-semibold text-sm leading-snug">{insight.title}</h4>
                           <p className="text-[#a1a1aa] text-xs mt-0.5">{insight.sub}</p>
                         </div>
                       </div>
@@ -963,7 +1079,7 @@ function MonthViewLayout({
 
   // Month stats
   const totalRevenue = data?.totalRevenue || 0;
-  const totalOrders = data?.totalOrders || 0;
+  const totalOrders = data?.completedOrders ?? data?.totalOrders ?? 0;
   const avgOrderValue = totalOrders > 0 ? Math.round(totalRevenue / totalOrders) : 0;
   const bestDay = data?.bestDay || '--';
   const bestDayRevenue = data?.highestRevenueDay || 0;
@@ -1021,7 +1137,7 @@ function MonthViewLayout({
   // 3. Category donut breakdown
   const categoryChartData = useMemo(() => {
     if (isDocEmpty) return [];
-    const sourceMap = catToggle === 'revenue' ? data.categoryRevenue || {} : data.categoryRevenue || {}; // default fallback
+    const sourceMap = catToggle === 'revenue' ? data.categoryRevenue || {} : data.categoryItems || {};
     return Object.entries(sourceMap).map(([name, val]) => ({
       name: name.replace(/_/g, '.'),
       value: val
@@ -1045,18 +1161,18 @@ function MonthViewLayout({
 
     // Rule 6: pacingProjection compared to prevMonthData
     if (prevMonthData && prevMonthData.totalRevenue) {
-      const pacing = insightsEngine.getPacingProjectionInsight(totalRevenue, daysElapsed, prevMonthData.totalRevenue);
+      const pacing = insightsEngine.getPacingProjectionInsight(totalRevenue, daysElapsed, prevMonthData.totalRevenue, currency);
       if (pacing) list.push(pacing);
     }
 
     // Rule 2: Weekday extremes
-    const extremes = insightsEngine.getWeekdayExtremesInsight(data.weekdayAverages || {});
+    const extremes = insightsEngine.getWeekdayExtremesInsight(data.weekdayAverages || {}, currency);
     if (extremes) list.push(extremes);
 
     // Rule 7: Record breaking best day (using monthly doc highestRevenueDay)
     const todayIST = new Date(Date.now() + (330 * 60000)).toISOString().split('T')[0];
     const todayRevenue = data.dailyRevenueTrend?.[todayIST] || 0;
-    const record = insightsEngine.getPeakRecordInsight(todayRevenue, bestDayRevenue, bestDay);
+    const record = insightsEngine.getPeakRecordInsight(todayRevenue, bestDayRevenue, bestDay, currency);
     if (record) list.push(record);
 
     // Rule 5: Slow moving items
@@ -1064,7 +1180,7 @@ function MonthViewLayout({
     if (slowItems) list.push(slowItems);
 
     return list;
-  }, [data, prevMonthData, totalRevenue, daysElapsed, bestDayRevenue, bestDay, isDocEmpty]);
+  }, [data, prevMonthData, totalRevenue, daysElapsed, bestDayRevenue, bestDay, isDocEmpty, currency]);
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -1258,7 +1374,7 @@ function MonthViewLayout({
                           {insight.icon === 'award' && <Award className="w-4 h-4" />}
                         </div>
                         <div>
-                          <h4 className="text-white font-semibold text-sm leading-snug">{insight.title}</h4>
+                          <h4 className="text-slate-900 dark:text-white font-semibold text-sm leading-snug">{insight.title}</h4>
                           <p className="text-[#a1a1aa] text-xs mt-0.5">{insight.sub}</p>
                         </div>
                       </div>

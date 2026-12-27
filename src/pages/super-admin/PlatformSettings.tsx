@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { 
-  DollarSign, Navigation, ShieldAlert, Phone, Save, RefreshCw
+  DollarSign, Navigation, ShieldAlert, Phone, Save, RefreshCw, Lock, Unlock, ExternalLink
 } from 'lucide-react';
 import { 
-  doc, getDoc, setDoc 
+  doc, getDoc, setDoc, onSnapshot 
 } from 'firebase/firestore';
 import { db } from '../../firebase/config';
+import { PREVIEW_RESTAURANT_SLUG } from '../../lib/previewData';
 import toast from 'react-hot-toast';
 import ScanMenuLoader from '../../components/ui/ScanMenuLoader';
 
@@ -17,6 +18,8 @@ export default function PlatformSettings() {
   const [platformFee, setPlatformFee] = useState<number>(3);
   const [defaultDeliveryFee, setDefaultDeliveryFee] = useState<number>(40);
   const [maintenanceMode, setMaintenanceMode] = useState<boolean>(false);
+  const [demoModifyAccess, setDemoModifyAccess] = useState<boolean>(false);
+  const [togglingDemo, setTogglingDemo] = useState<boolean>(false);
   const [defaultRadius, setDefaultRadius] = useState<number>(5);
   const [supportNumber, setSupportNumber] = useState<string>('9876543210');
 
@@ -26,10 +29,11 @@ export default function PlatformSettings() {
       const docSnap = await getDoc(doc(db, 'platform', 'settings'));
       if (docSnap.exists()) {
         const data = docSnap.data();
-        setPlatformFee(Number(data.platformFee) !== undefined ? Number(data.platformFee) : 3);
-        setDefaultDeliveryFee(Number(data.defaultDeliveryFee) !== undefined ? Number(data.defaultDeliveryFee) : 40);
+        setPlatformFee(data.platformFee !== undefined ? Number(data.platformFee) : 3);
+        setDefaultDeliveryFee(data.defaultDeliveryFee !== undefined ? Number(data.defaultDeliveryFee) : 40);
         setMaintenanceMode(!!data.maintenanceMode);
-        setDefaultRadius(Number(data.defaultRadius) !== undefined ? Number(data.defaultRadius) : 5);
+        setDemoModifyAccess(data.demoModifyAccess === true);
+        setDefaultRadius(data.defaultRadius !== undefined ? Number(data.defaultRadius) : 5);
         setSupportNumber(data.supportNumber || '9876543210');
       }
     } catch (err: any) {
@@ -42,7 +46,36 @@ export default function PlatformSettings() {
 
   useEffect(() => {
     fetchSettings();
+    const unsub = onSnapshot(doc(db, 'platform', 'settings'), (snap) => {
+      if (snap.exists()) {
+        setDemoModifyAccess(snap.data().demoModifyAccess === true);
+      }
+    });
+    return () => unsub();
   }, []);
+
+  const handleToggleDemoModifyAccess = async () => {
+    const nextValue = !demoModifyAccess;
+    setTogglingDemo(true);
+    try {
+      await setDoc(
+        doc(db, 'platform', 'settings'),
+        { demoModifyAccess: nextValue, updatedAt: new Date() },
+        { merge: true }
+      );
+      setDemoModifyAccess(nextValue);
+      toast.success(
+        nextValue
+          ? 'Demo Restaurant unlocked — all changes now save globally as a live restaurant.'
+          : 'Settings, Menu & Tables locked (read-only). Orders, Ratings & Analytics continue working normally.'
+      );
+    } catch (err: any) {
+      console.error(err);
+      toast.error('Failed to update Demo Modify Access: ' + err.message);
+    } finally {
+      setTogglingDemo(false);
+    }
+  };
 
   const handleSaveSettings = async () => {
     setSaving(true);
@@ -51,10 +84,11 @@ export default function PlatformSettings() {
         platformFee,
         defaultDeliveryFee,
         maintenanceMode,
+        demoModifyAccess,
         defaultRadius,
         supportNumber,
         updatedAt: new Date()
-      });
+      }, { merge: true });
       toast.success('Platform configuration saved successfully.');
     } catch (err: any) {
       console.error(err);
@@ -83,6 +117,66 @@ export default function PlatformSettings() {
         >
           <RefreshCw className="w-4 h-4" />
         </button>
+      </div>
+
+      {/* DEMO RESTAURANT MODIFY ACCESS CARD */}
+      <div className={`rounded-3xl border shadow-sm p-6 transition-colors ${
+        demoModifyAccess
+          ? 'bg-emerald-50/60 border-emerald-200'
+          : 'bg-amber-50/60 border-amber-200'
+      }`}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
+              demoModifyAccess
+                ? 'bg-emerald-100 border-emerald-200 text-emerald-700'
+                : 'bg-amber-100 border-amber-200 text-amber-700'
+            }`}>
+              {demoModifyAccess ? <Unlock className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-extrabold text-gray-900 uppercase tracking-wider">
+                  Demo Restaurant Modify Access
+                </h2>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                  demoModifyAccess
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                    : 'bg-amber-100 text-amber-800 border-amber-300'
+                }`}>
+                  {demoModifyAccess ? 'ON · Live Global' : 'OFF · Locked'}
+                </span>
+              </div>
+              <p className="text-xs text-gray-600 leading-relaxed max-w-2xl">
+                {demoModifyAccess
+                  ? 'Anyone visiting the demo restaurant can edit settings, menu items, categories, tables, orders, and ratings. All updates write globally to Firestore like a real live restaurant.'
+                  : 'Settings, menu items, categories, and tables are locked (full read access preserved so all data stays visible). Orders and ratings continue working normally with live updates. Super Admin retains full access.'}
+              </p>
+              <a
+                href={`/${PREVIEW_RESTAURANT_SLUG}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline pt-0.5"
+              >
+                Open Demo Menu <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={demoModifyAccess}
+            aria-label="Toggle Demo Restaurant Modify Access"
+            disabled={togglingDemo}
+            onClick={handleToggleDemoModifyAccess}
+            className={`w-14 h-7 flex items-center rounded-full p-1 transition-colors shrink-0 disabled:opacity-60 ${
+              demoModifyAccess ? 'bg-emerald-600 justify-end' : 'bg-gray-300 justify-start'
+            }`}
+          >
+            <span className="w-5 h-5 bg-white rounded-full shadow-sm" />
+          </button>
+        </div>
       </div>
 
       {/* SETTINGS CARD */}

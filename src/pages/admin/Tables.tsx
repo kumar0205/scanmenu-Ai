@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { QrCode, Plus, Download, Printer, Grid3x3 as Grid3X3, RotateCcw } from 'lucide-react';
+import { QrCode, Plus, Download, Printer, Grid3x3 as Grid3X3, RotateCcw, Lock } from 'lucide-react';
 import { AdminHeader } from '../../components/layout/AdminHeader';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -10,8 +10,9 @@ import { subscribeToTables, addTable, updateTable, deleteTable } from '../../fir
 import { generateQRDataURL } from '../../utils/qr';
 import toast from 'react-hot-toast';
 import type { Table } from '../../types';
-import { previewStore } from '../../lib/previewStore';
-import { isPreviewRestaurantId } from '../../lib/previewData';
+import { DEMO_LOCKED_MESSAGE } from '../../hooks/useDemoAccess';
+import { DEFAULT_PREVIEW_TABLES, isPreviewRestaurantId } from '../../lib/previewData';
+import { ensureDemoTablesSeeded } from '../../lib/bootstrapDemoFirestore';
 
 function getTableQrToken(table: Table): string {
   return table.qrToken || table.id.substring(0, 4);
@@ -36,7 +37,12 @@ function escapeHtml(value: string): string {
 }
 
 export default function Tables() {
-  const { restaurantId, restaurant, isDemo } = useAuthContext();
+  const { restaurantId, restaurant, isDemoLocked } = useAuthContext();
+  const blockIfLocked = () => {
+    if (!isDemoLocked) return false;
+    toast.error(DEMO_LOCKED_MESSAGE);
+    return true;
+  };
   const { t } = useI18n();
   const [tables, setTables] = useState<Table[]>([]);
   const [addModal, setAddModal] = useState(false);
@@ -57,11 +63,13 @@ export default function Tables() {
 
   useEffect(() => {
     if (!restaurantId) return;
-    if (isDemo || isPreviewRestaurantId(restaurantId)) {
-      return previewStore.subscribeTables(setTables);
-    }
-    return subscribeToTables(restaurantId, setTables);
-  }, [restaurantId, isDemo]);
+    const isDemoRest = isPreviewRestaurantId(restaurantId);
+    const alreadySeeded = Boolean((restaurant as { demoSeeded?: { tables?: boolean } } | null)?.demoSeeded?.tables);
+    return subscribeToTables(restaurantId, (list) => {
+      // Show default demo tables only before the demo restaurant has been seeded in Firestore
+      setTables(list.length > 0 || !isDemoRest || alreadySeeded ? list : DEFAULT_PREVIEW_TABLES);
+    });
+  }, [restaurantId, restaurant]);
 
   // Generate QR data URLs whenever tables or restaurant changes
   useEffect(() => {
@@ -101,6 +109,7 @@ export default function Tables() {
   }, [tables, restaurant, restaurant?.slug, BASE_URL]);
 
   async function handleAddTable() {
+    if (blockIfLocked()) return;
     const number = tableNum.trim();
     if (!number) {
       toast.error('Table number is required');
@@ -112,9 +121,8 @@ export default function Tables() {
     }
     setSaving(true);
     try {
-      if (isDemo || isPreviewRestaurantId(restaurantId)) {
-        previewStore.addTable({ number, status: 'available', currentOrderId: null, qrToken: generate4CharToken() });
-      } else if (restaurantId) {
+      if (restaurantId) {
+        await ensureDemoTablesSeeded(restaurantId);
         await addTable(restaurantId, { number, status: 'available', currentOrderId: null });
       }
       toast.success(t('tables.tableSaved'));
@@ -124,9 +132,9 @@ export default function Tables() {
   }
 
   async function handleStatusChange(table: Table, status: Table['status']) {
-    if (isDemo || isPreviewRestaurantId(restaurantId)) {
-      previewStore.updateTable(table.id, { status });
-    } else if (restaurantId) {
+    if (blockIfLocked()) return;
+    if (restaurantId) {
+      await ensureDemoTablesSeeded(restaurantId);
       await updateTable(restaurantId, table.id, { status });
     }
     setSelectedTable(null);
@@ -134,11 +142,11 @@ export default function Tables() {
   }
 
   async function handleRotateQrToken(table: Table) {
+    if (blockIfLocked()) return;
     if (!confirm(`Regenerate QR code for ${t('generic.table')} ${table.number}? Old printed QR codes for this table will stop working.`)) return;
     const nextToken = generate4CharToken();
-    if (isDemo || isPreviewRestaurantId(restaurantId)) {
-      previewStore.updateTable(table.id, { qrToken: nextToken });
-    } else if (restaurantId) {
+    if (restaurantId) {
+      await ensureDemoTablesSeeded(restaurantId);
       await updateTable(restaurantId, table.id, { qrToken: nextToken });
     }
     setSelectedTable(null);
@@ -146,10 +154,10 @@ export default function Tables() {
   }
 
   async function handleDelete(table: Table) {
+    if (blockIfLocked()) return;
     if (!confirm(`${t('generic.delete')} ${t('generic.table')} ${table.number}?`)) return;
-    if (isDemo || isPreviewRestaurantId(restaurantId)) {
-      previewStore.deleteTable(table.id);
-    } else if (restaurantId) {
+    if (restaurantId) {
+      await ensureDemoTablesSeeded(restaurantId);
       await deleteTable(restaurantId, table.id);
     }
     setSelectedTable(null);
@@ -234,11 +242,19 @@ export default function Tables() {
     <div className="bg-[#F8FAFC] dark:bg-premium-bg min-h-screen text-slate-900 dark:text-premium-text transition-colors duration-200">
       <AdminHeader title={t('header.title.tables')} />
       <div className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-6">
+        {isDemoLocked && (
+          <div className="bg-rose-500/10 border border-rose-500/25 rounded-2xl px-4 py-3 flex items-center gap-3 text-sm text-rose-800 dark:text-rose-200">
+            <Lock className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <span className="font-semibold">
+              Tables &amp; QR management are locked. Super Admin has turned OFF Modify Access for the demo restaurant.
+            </span>
+          </div>
+        )}
         {/* Table Management */}
         <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-xl p-5 shadow-sm dark:shadow-premium">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="text-slate-950 dark:text-premium-text font-semibold flex items-center gap-2"><Grid3X3 className="w-4 h-4 text-premium-primary" /> {t('header.title.tables')}</h3>
-            <Button size="sm" onClick={() => setAddModal(true)}><Plus className="w-4 h-4" /> {t('tables.addTable')}</Button>
+            <Button size="sm" disabled={isDemoLocked} onClick={() => { if (blockIfLocked()) return; setAddModal(true); }}><Plus className="w-4 h-4" /> {t('tables.addTable')}</Button>
           </div>
           {tables.length === 0 ? (
             <div className="text-center py-8 text-slate-500 dark:text-premium-muted text-sm">{t('tables.noTables')}</div>
@@ -350,19 +366,19 @@ export default function Tables() {
           <p className="text-slate-500 dark:text-premium-muted text-sm mb-4">Current status: <span className="text-slate-900 dark:text-premium-text font-bold">{selectedTable.status}</span></p>
           <div className="space-y-2">
             {selectedTable.status !== 'available' && (
-              <Button variant="outline" fullWidth onClick={() => handleStatusChange(selectedTable, 'available')}>
+              <Button variant="outline" fullWidth disabled={isDemoLocked} onClick={() => handleStatusChange(selectedTable, 'available')}>
                 Mark as Available
               </Button>
             )}
             {selectedTable.status !== 'inactive' && (
-              <Button variant="outline" fullWidth onClick={() => handleStatusChange(selectedTable, 'inactive')}>
+              <Button variant="outline" fullWidth disabled={isDemoLocked} onClick={() => handleStatusChange(selectedTable, 'inactive')}>
                 Mark as Inactive
               </Button>
             )}
-            <Button variant="outline" fullWidth onClick={() => handleRotateQrToken(selectedTable)}>
+            <Button variant="outline" fullWidth disabled={isDemoLocked} onClick={() => handleRotateQrToken(selectedTable)}>
               <RotateCcw className="w-4 h-4" /> Regenerate QR Code
             </Button>
-            <Button variant="danger" fullWidth onClick={() => handleDelete(selectedTable)}>
+            <Button variant="danger" fullWidth disabled={isDemoLocked} onClick={() => handleDelete(selectedTable)}>
               {t('generic.delete')} {t('generic.table')}
             </Button>
           </div>

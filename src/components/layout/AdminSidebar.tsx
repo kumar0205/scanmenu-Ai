@@ -93,7 +93,7 @@ export function AdminSidebar({ isOpen, onClose, isCollapsed = false, onToggleCol
             </motion.span>
             {isDemo && (
               <span className="mt-1 text-[9px] leading-none bg-premium-warning/15 text-premium-warning border border-premium-warning/30 px-2 py-0.5 rounded-full font-semibold uppercase tracking-wide whitespace-nowrap">
-                {userRole === 'waiter' ? 'Demo Mock Data · Waiter' : 'Demo Mock Data'}
+                {userRole === 'waiter' ? 'Live Preview · Waiter' : 'Live Preview'}
               </span>
             )}
           </div>

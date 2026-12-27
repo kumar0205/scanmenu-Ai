@@ -44,7 +44,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from './config';
 import type { StaffConfig } from '../types';
-import { isPreviewSlug } from '../lib/previewData';
+import { PREVIEW_RESTAURANT_ID, isPreviewRestaurantId, isPreviewSlug } from '../lib/previewData';
 
 const DEMO_WAITER_ACTIVE_KEY = 'scanmenu_preview_v1_waiter_active';
 const DEMO_WAITER_PIN_HASH_KEY = 'scanmenu_preview_v1_waiter_pin_hash';
@@ -61,13 +61,22 @@ export function hasDemoWaiterPin(): boolean {
   }
 }
 
-export async function saveDemoWaiterPin(pin: string): Promise<void> {
+export async function saveDemoWaiterPin(pin: string): Promise<string> {
   if (!/^\d{4,8}$/.test(pin)) {
     throw new Error('PIN must be 4 to 8 digits.');
   }
   const pinHash = await hashPin(pin);
   localStorage.setItem(DEMO_WAITER_ACTIVE_KEY, 'true');
   localStorage.setItem(DEMO_WAITER_PIN_HASH_KEY, pinHash);
+  return pinHash;
+}
+
+export function setDemoWaiterSessionActive(): void {
+  try {
+    localStorage.setItem(DEMO_WAITER_SESSION_KEY, 'true');
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function isDemoWaiterSession(): boolean {
@@ -290,7 +299,7 @@ export async function provisionStaffAccount(
 
 /**
  * Validates Restaurant Code (slug) + role + PIN, then signs into Firebase Auth.
- * Supports local Demo Waiter PIN login when configured for the demo restaurant.
+ * Supports global Firestore demoWaiterPinHash AND local fallback for the demo restaurant.
  */
 export async function validateAndSignInStaff(
   slug: string,
@@ -299,16 +308,7 @@ export async function validateAndSignInStaff(
 ): Promise<{ isDemoWaiter: boolean }> {
   const cleanSlug = slug.trim().toLowerCase();
 
-  // Check demo waiter PIN first when logging into the demo restaurant slug
-  if (isPreviewSlug(cleanSlug) && hasDemoWaiterPin()) {
-    const ok = await verifyDemoWaiterPin(pin);
-    if (!ok) {
-      throw new Error('Invalid PIN or Restaurant Code.');
-    }
-    return { isDemoWaiter: true };
-  }
-
-  // 1. Resolve slug → restaurantId (public Firestore query)
+  // 1. Resolve slug → restaurantId from Firestore first (works globally even if demo slug was changed!)
   let snap;
   try {
     const q = query(
@@ -319,6 +319,12 @@ export async function validateAndSignInStaff(
     snap = await getDocs(q);
   } catch (err: unknown) {
     const code = (err as { code?: string })?.code;
+    // Fallback to local demo PIN only if slug query fails on the default preview slug
+    if (isPreviewSlug(cleanSlug) && hasDemoWaiterPin()) {
+      const ok = await verifyDemoWaiterPin(pin);
+      if (!ok) throw new Error('Invalid PIN or Restaurant Code.');
+      return { isDemoWaiter: true };
+    }
     if (code === 'permission-denied' && isPreviewSlug(cleanSlug)) {
       throw new Error(
         'Waiter access is not set up for the demo restaurant yet. Set a Waiter PIN in Admin → Settings → Staff Access first.'
@@ -332,26 +338,59 @@ export async function validateAndSignInStaff(
     throw err;
   }
 
-  if (snap.empty) {
-    if (isPreviewSlug(cleanSlug)) {
+  let restaurantDoc = snap.empty ? null : snap.docs[0];
+
+  // Fallback to canonical demo restaurant doc when using the default demo slug
+  if (!restaurantDoc && isPreviewSlug(cleanSlug)) {
+    const demoSnap = await getDoc(doc(db, 'restaurants', PREVIEW_RESTAURANT_ID)).catch(() => null);
+    if (demoSnap && demoSnap.exists()) {
+      restaurantDoc = demoSnap as typeof snap.docs[0];
+    } else if (hasDemoWaiterPin()) {
+      const ok = await verifyDemoWaiterPin(pin);
+      if (!ok) throw new Error('Invalid PIN or Restaurant Code.');
+      return { isDemoWaiter: true };
+    } else {
       throw new Error(
         'Waiter access is not set up for the demo restaurant yet. Set a Waiter PIN in Admin → Settings → Staff Access first.'
       );
     }
+  }
+
+  if (!restaurantDoc) {
     throw new Error('Restaurant not found. Check the Restaurant Code.');
   }
-  const restaurantDoc = snap.docs[0];
+
   const restaurantId = restaurantDoc.id;
   const restaurantData = restaurantDoc.data();
+
+  // Check demo waiter PIN (Firestore global hash first, then local fallback)
+  if (isPreviewRestaurantId(restaurantId)) {
+    const remoteHash = typeof restaurantData.demoWaiterPinHash === 'string'
+      ? restaurantData.demoWaiterPinHash
+      : '';
+    if (remoteHash) {
+      const inputHash = await hashPin(pin);
+      if (inputHash !== remoteHash) {
+        throw new Error('Invalid PIN or Restaurant Code.');
+      }
+      setDemoWaiterSessionActive();
+      return { isDemoWaiter: true };
+    }
+    if (hasDemoWaiterPin()) {
+      const ok = await verifyDemoWaiterPin(pin);
+      if (!ok) throw new Error('Invalid PIN or Restaurant Code.');
+      return { isDemoWaiter: true };
+    }
+    if (!restaurantData.waiterEmail) {
+      throw new Error(
+        'Waiter access is not set up for the demo restaurant yet. Set a Waiter PIN in Admin → Settings → Staff Access first.'
+      );
+    }
+  }
 
   // 2. Retrieve dynamic email from public restaurant document
   const email = restaurantData.waiterEmail as string | undefined;
   if (!email) {
-    if (isPreviewSlug(cleanSlug)) {
-      throw new Error(
-        'Waiter access is not set up for the demo restaurant yet. Set a Waiter PIN in Admin → Settings → Staff Access first.'
-      );
-    }
     throw new Error('Waiter account is not set up yet.');
   }
 

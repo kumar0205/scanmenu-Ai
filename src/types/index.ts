@@ -60,6 +60,7 @@ export interface Restaurant {
     model?: string;
     indexRunId?: string;
   };
+  demoWaiterPinHash?: string;
   createdAt: Timestamp;
 }
 
@@ -209,9 +210,12 @@ export interface MonthAnalytics {
   daysElapsed: number;
   totalRevenue: number;
   totalOrders: number;
+  completedOrders?: number;
+  cancelledOrders?: number;
   topItems: Record<string, number>;
   topItemsRevenue?: Record<string, number>;
   categoryRevenue: Record<string, number>;
+  categoryItems?: Record<string, number>;
   weekdayAverages: Record<string, number>;
   weekdayRevenue?: Record<string, number>;
   weekdayCounts?: Record<string, number>;

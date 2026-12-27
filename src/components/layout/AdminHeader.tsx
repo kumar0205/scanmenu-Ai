@@ -3,12 +3,11 @@ import { Bell, RefreshCw, Sun, Moon, Calendar, LogOut, Menu } from 'lucide-react
 import { useNavigate } from 'react-router-dom';
 import { useAuthContext } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import { signOut } from 'firebase/auth';
 import { auth } from '../../firebase/config';
-import { previewStore } from '../../lib/previewStore';
-import { isPreviewRestaurantId } from '../../lib/previewData';
+import { DEMO_LOCKED_MESSAGE } from '../../hooks/useDemoAccess';
 
 interface AdminHeaderProps {
   title: string;
@@ -20,7 +19,7 @@ interface AdminHeaderProps {
 
 export function AdminHeader({ title, children, showDatePicker = true, showStoreToggle = true, showProfile = true }: AdminHeaderProps) {
   const navigate = useNavigate();
-  const { restaurant, user, isDemo, globalStartDate, globalEndDate, setGlobalDateRange } = useAuthContext();
+  const { restaurant, user, isDemo, isDemoLocked, globalStartDate, globalEndDate, setGlobalDateRange } = useAuthContext();
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'light');
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -60,10 +59,16 @@ export function AdminHeader({ title, children, showDatePicker = true, showStoreT
 
   const handleToggleStore = async () => {
     if (!restaurant?.id) return;
+    if (isDemoLocked) {
+      toast.error(DEMO_LOCKED_MESSAGE);
+      return;
+    }
     try {
       const nextState = !isStoreOpen;
-      if (isDemo || isPreviewRestaurantId(restaurant.id)) {
-        previewStore.updateRestaurant({
+      const restRef = doc(db, 'restaurants', restaurant.id);
+      await setDoc(
+        restRef,
+        {
           settings: {
             ...(restaurant.settings ?? {
               ordering: { qr: nextState, delivery: nextState },
@@ -76,14 +81,9 @@ export function AdminHeader({ title, children, showDatePicker = true, showStoreT
               delivery: nextState,
             },
           },
-        });
-      } else {
-        const restRef = doc(db, 'restaurants', restaurant.id);
-        await updateDoc(restRef, {
-          'settings.ordering.qr': nextState,
-          'settings.ordering.delivery': nextState
-        });
-      }
+        },
+        { merge: true }
+      );
       toast.success(
         nextState 
           ? 'Store Opened! Online delivery and QR Dine-In are enabled.' 
@@ -139,9 +139,6 @@ export function AdminHeader({ title, children, showDatePicker = true, showStoreT
   };
 
   const handleRefresh = () => {
-    if (isDemo || isPreviewRestaurantId(restaurant?.id)) {
-      previewStore.refresh();
-    }
     toast.success('Dashboard metrics synchronized!', { icon: '🔄' });
   };
 
@@ -364,10 +361,10 @@ export function AdminHeader({ title, children, showDatePicker = true, showStoreT
               {/* User Header */}
               <div className="border-b border-slate-100 dark:border-premium-border/40 pb-2.5">
                 <p className="text-xs font-bold text-slate-800 dark:text-premium-text truncate">
-                  {isDemo ? 'Spice Restaurant (Preview)' : (user?.displayName || 'Administrator')}
+                  {restaurant?.name || user?.displayName || 'Administrator'}
                 </p>
                 <p className="text-[10px] font-medium text-slate-400 dark:text-premium-muted truncate mt-0.5">
-                  {isDemo ? 'Local browser preview' : (user?.email || 'admin@scanmenu.com')}
+                  {isDemo ? (restaurant?.slug ? `/${restaurant.slug}` : 'Preview mode') : (user?.email || 'admin@scanmenu.com')}
                 </p>
               </div>
 

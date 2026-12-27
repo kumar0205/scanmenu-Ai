@@ -9,7 +9,11 @@ export interface Insight {
  * 1. Period Comparison Rule
  * Shows an insight if the change in revenue vs the previous period is > 5%.
  */
-export function getPeriodComparisonInsight(currentRevenue: number, previousRevenue: number): Insight | null {
+export function getPeriodComparisonInsight(
+  currentRevenue: number,
+  previousRevenue: number,
+  currency = '₹'
+): Insight | null {
   if (!previousRevenue || previousRevenue <= 0) return null;
   const change = ((currentRevenue - previousRevenue) / previousRevenue) * 100;
 
@@ -19,7 +23,7 @@ export function getPeriodComparisonInsight(currentRevenue: number, previousReven
     icon: change > 0 ? 'trending-up' : 'trending-down',
     tone: change > 0 ? 'success' : 'warning',
     title: `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change).toFixed(1)}% vs last period`,
-    sub: `Total: ₹${currentRevenue.toLocaleString('en-IN')} vs ₹${previousRevenue.toLocaleString('en-IN')}`
+    sub: `Total: ${currency}${currentRevenue.toLocaleString('en-IN')} vs ${currency}${previousRevenue.toLocaleString('en-IN')}`
   };
 }
 
@@ -28,7 +32,8 @@ export function getPeriodComparisonInsight(currentRevenue: number, previousReven
  * Shows highest and lowest weekday if difference is > 30%.
  */
 export function getWeekdayExtremesInsight(
-  weekdayAverages: Record<string, number>
+  weekdayAverages: Record<string, number>,
+  currency = '₹'
 ): Insight | null {
   if (!weekdayAverages || Object.keys(weekdayAverages).length === 0) return null;
 
@@ -62,7 +67,7 @@ export function getWeekdayExtremesInsight(
     icon: 'activity',
     tone: 'neutral',
     title: 'Significant Weekday Sales Variance',
-    sub: `${formatDay(maxDay)} is highest (₹${maxVal.toLocaleString('en-IN')}) and ${formatDay(minDay)} is lowest (₹${minVal.toLocaleString('en-IN')})`
+    sub: `${formatDay(maxDay)} is highest (${currency}${maxVal.toLocaleString('en-IN')}) and ${formatDay(minDay)} is lowest (${currency}${minVal.toLocaleString('en-IN')})`
   };
 }
 
@@ -95,7 +100,8 @@ export function getRevenueConcentrationInsight(
 export function getItemEconomicsInsight(
   topItems: Record<string, number>, // item name -> quantity
   _categoryRevenue?: Record<string, number>, // category-based or we can estimate from item prices if not present
-  itemPrices: Record<string, number> = {} // optional price map helper
+  itemPrices: Record<string, number> = {}, // optional price map helper
+  currency = '₹'
 ): Insight | null {
   if (!topItems || Object.keys(topItems).length < 2) return null;
 
@@ -127,7 +133,7 @@ export function getItemEconomicsInsight(
       icon: 'dollar-sign',
       tone: 'success',
       title: 'High-Value Revenue Driver',
-      sub: `"${topRev.name}" is a top revenue generator (₹${topRev.revenue.toLocaleString('en-IN')}) despite lower order volume`
+      sub: `"${topRev.name}" is a top revenue generator (${currency}${topRev.revenue.toLocaleString('en-IN')}) despite lower order volume`
     };
   }
 
@@ -171,7 +177,8 @@ export function getSlowMovingItemsInsight(
 export function getPacingProjectionInsight(
   currentRevenue: number,
   daysElapsed: number,
-  previousMonthRevenue: number
+  previousMonthRevenue: number,
+  currency = '₹'
 ): Insight | null {
   if (!daysElapsed || daysElapsed <= 0 || !previousMonthRevenue || previousMonthRevenue <= 0) return null;
 
@@ -182,7 +189,7 @@ export function getPacingProjectionInsight(
     icon: pacingDiff >= 0 ? 'trending-up' : 'trending-down',
     tone: pacingDiff >= 0 ? 'success' : 'warning',
     title: `MTD Pacing: ${pacingDiff >= 0 ? 'Ahead' : 'Behind'} by ${Math.abs(pacingDiff).toFixed(1)}%`,
-    sub: `Projected: ₹${Math.round(projectedRevenue).toLocaleString('en-IN')} vs last month ₹${previousMonthRevenue.toLocaleString('en-IN')}`
+    sub: `Projected: ${currency}${Math.round(projectedRevenue).toLocaleString('en-IN')} vs last month ${currency}${previousMonthRevenue.toLocaleString('en-IN')}`
   };
 }
 
@@ -192,7 +199,8 @@ export function getPacingProjectionInsight(
 export function getPeakRecordInsight(
   currentDayRevenue: number,
   highestRevenueDay: number,
-  bestDay: string
+  bestDay: string,
+  currency = '₹'
 ): Insight | null {
   if (!highestRevenueDay || highestRevenueDay <= 0) return null;
 
@@ -201,7 +209,7 @@ export function getPeakRecordInsight(
       icon: 'award',
       tone: 'success',
       title: 'New Monthly Record!',
-      sub: `Today's revenue of ₹${currentDayRevenue.toLocaleString('en-IN')} is the highest of this month!`
+      sub: `Today's revenue of ${currency}${currentDayRevenue.toLocaleString('en-IN')} is the highest of this month!`
     };
   }
 
@@ -209,6 +217,6 @@ export function getPeakRecordInsight(
     icon: 'star',
     tone: 'neutral',
     title: 'Monthly Peak Revenue Day',
-    sub: `Best day this month was ${bestDay} with ₹${highestRevenueDay.toLocaleString('en-IN')}`
+    sub: `Best day this month was ${bestDay} with ${currency}${highestRevenueDay.toLocaleString('en-IN')}`
   };
 }

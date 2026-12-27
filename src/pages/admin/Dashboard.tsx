@@ -11,8 +11,7 @@ import { useMenu } from '../../hooks/useMenu';
 import { useNow } from '../../hooks/useNow';
 import { db } from '../../firebase/config';
 import { collection, query, onSnapshot } from 'firebase/firestore';
-import { previewStore } from '../../lib/previewStore';
-import { isPreviewRestaurantId } from '../../lib/previewData';
+import { DEFAULT_PREVIEW_TABLES, isPreviewRestaurantId } from '../../lib/previewData';
 import { formatCurrency, formatTimeAgo } from '../../utils/formatters';
 import { DeliveryIcon } from '../../components/ui/DeliveryIcon';
 import { DineInIcon } from '../../components/ui/DineInIcon';
@@ -34,7 +33,7 @@ const mockSparklines = {
 };
 
 export default function Dashboard() {
-  const { restaurant, restaurantId, isDemo, globalStartDate, globalEndDate } = useAuthContext();
+  const { restaurant, restaurantId, globalStartDate, globalEndDate } = useAuthContext();
   const { t } = useI18n();
   const todayStr = useMemo(() => {
     const now = new Date();
@@ -52,20 +51,22 @@ export default function Dashboard() {
   useEffect(() => {
     if (!restaurantId) return;
 
-    if (isDemo || isPreviewRestaurantId(restaurantId)) {
-      return previewStore.subscribeTables((list) => {
-        setTables(list);
-      });
-    }
-
+    const isDemoRest = isPreviewRestaurantId(restaurantId);
+    const tablesAlreadySeeded = Boolean(
+      (restaurant as { demoSeeded?: { tables?: boolean } } | null)?.demoSeeded?.tables
+    );
     const qTables = query(collection(db, 'restaurants', restaurantId, 'tables'));
     const unsub = onSnapshot(qTables, (snap) => {
       const list = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Table));
-      setTables(list.sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })));
+      if (list.length > 0) {
+        setTables(list.sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })));
+      } else {
+        setTables(isDemoRest && !tablesAlreadySeeded ? DEFAULT_PREVIEW_TABLES : []);
+      }
     });
 
     return () => unsub();
-  }, [restaurantId, isDemo]);
+  }, [restaurantId, restaurant]);
 
   const currency = restaurant?.currency ?? '₹';
   const menuUrl = restaurant ? `${window.location.origin}/${restaurant.slug}` : '#';

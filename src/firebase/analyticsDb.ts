@@ -9,16 +9,352 @@ import {
   collection,
   query,
   where,
-  limit
+  limit,
+  onSnapshot
 } from 'firebase/firestore';
 import { db } from './config';
 import type { Order, DayAnalytics, MonthAnalytics } from '../types';
+import { mergeOrdersWithStaticDemo } from '../lib/demoSeedData';
+import { isPreviewRestaurantId } from '../lib/previewData';
+
+const DAYS_OF_WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+
+function isCompletedStatus(status: Order['status']): boolean {
+  return status === 'completed' || status === 'served' || status === 'delivered';
+}
+
+export function getOrderDateIST(order: Partial<Order>): string {
+  if (typeof order.orderDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(order.orderDate)) {
+    return order.orderDate;
+  }
+  const dateObj = parseTimestamp(order.createdAt);
+  const istTime = new Date(dateObj.getTime() + 330 * 60000);
+  return istTime.toISOString().split('T')[0];
+}
+
+function getOrderAmount(order: Partial<Order>): number {
+  return safeNumber(order.totalAmount ?? order.total, 0);
+}
+
+/**
+ * Compute DayAnalytics purely from real order documents for a single IST date (YYYY-MM-DD).
+ */
+export function computeDayAnalyticsFromOrders(
+  dateStr: string,
+  rawOrders: Order[],
+  priorCustomerIds?: Set<string>
+): DayAnalytics | null {
+  const dayOrders = rawOrders.filter((o) => getOrderDateIST(o) === dateStr);
+  if (dayOrders.length === 0) return null;
+
+  const completed = dayOrders.filter((o) => isCompletedStatus(o.status));
+  const cancelled = dayOrders.filter((o) => o.status === 'cancelled');
+
+  const totalRevenue = Math.round(completed.reduce((sum, o) => sum + getOrderAmount(o), 0) * 100) / 100;
+  const highestSingleOrder = completed.reduce((max, o) => Math.max(max, getOrderAmount(o)), 0);
+
+  const hourlyRevenue: Record<string, number> = {};
+  const topItems: Record<string, number> = {};
+  const topItemsRevenue: Record<string, number> = {};
+  const categoryRevenue: Record<string, number> = {};
+  const categoryItems: Record<string, number> = {};
+  const seenCustomers = new Set<string>(priorCustomerIds ? Array.from(priorCustomerIds) : []);
+  let repeatCustomers = 0;
+  let itemsCountSum = 0;
+
+  // Process chronologically so repeat customer detection counts subsequent orders
+  const sortedCompleted = [...completed].sort((a, b) => {
+    return parseTimestamp(a.createdAt).getTime() - parseTimestamp(b.createdAt).getTime();
+  });
+
+  sortedCompleted.forEach((o) => {
+    const cid = typeof o.customerId === 'string' ? o.customerId.trim() : '';
+    if (cid) {
+      if (seenCustomers.has(cid)) {
+        repeatCustomers += 1;
+      } else {
+        seenCustomers.add(cid);
+      }
+    }
+
+    const d = parseTimestamp(o.createdAt);
+    const istHour = String(new Date(d.getTime() + 330 * 60000).getUTCHours()).padStart(2, '0');
+    const orderTotal = getOrderAmount(o);
+    hourlyRevenue[istHour] = Math.round(((hourlyRevenue[istHour] || 0) + orderTotal) * 100) / 100;
+
+    const orderItems = Array.isArray(o.items) ? o.items : [];
+    orderItems.forEach((item) => {
+      const name = (item.name || 'Unknown Item').trim() || 'Unknown Item';
+      const cat = (item.categoryName || 'Uncategorized').trim() || 'Uncategorized';
+      const qty = safeNumber(item.qty, 1);
+      const price = safeNumber(item.price, 0);
+
+      topItems[name] = (topItems[name] || 0) + qty;
+      topItemsRevenue[name] = Math.round(((topItemsRevenue[name] || 0) + price * qty) * 100) / 100;
+      categoryRevenue[cat] = Math.round(((categoryRevenue[cat] || 0) + price * qty) * 100) / 100;
+      categoryItems[cat] = (categoryItems[cat] || 0) + qty;
+      itemsCountSum += qty;
+    });
+  });
+
+  let peakHour = '--';
+  let maxHourRev = 0;
+  Object.entries(hourlyRevenue).forEach(([h, rev]) => {
+    if (rev > maxHourRev) {
+      maxHourRev = rev;
+      peakHour = `${h}:00`;
+    }
+  });
+
+  let bestSellingItem = '--';
+  let maxQty = 0;
+  Object.entries(topItems).forEach(([name, qty]) => {
+    if (qty > maxQty) {
+      maxQty = qty;
+      bestSellingItem = name;
+    }
+  });
+
+  const dayOfWeek = DAYS_OF_WEEK[new Date(`${dateStr}T00:00:00Z`).getUTCDay()] || 'mon';
+
+  return {
+    date: dateStr,
+    dayOfWeek,
+    totalOrders: dayOrders.length,
+    completedOrders: completed.length,
+    cancelledOrders: cancelled.length,
+    totalRevenue,
+    averageOrderValue: completed.length > 0 ? Math.round(totalRevenue / completed.length) : 0,
+    peakHour,
+    bestHour: peakHour,
+    highestSingleOrder,
+    bestSellingItem,
+    hourlyRevenue,
+    topItems,
+    topItemsRevenue,
+    categoryRevenue,
+    categoryItems,
+    repeatCustomers,
+    averageItemsPerOrder: completed.length > 0 ? Math.round((itemsCountSum / completed.length) * 10) / 10 : 0,
+    itemsCountSum,
+    insights: [],
+  };
+}
+
+/**
+ * Aggregate an array of DayAnalytics documents into a single MonthAnalytics object.
+ */
+export function aggregateDailyDocsToMonth(
+  monthStr: string,
+  dailyDocs: DayAnalytics[],
+  monthOrders?: Order[]
+): MonthAnalytics | null {
+  if (dailyDocs.length === 0) return null;
+
+  let totalRevenue = 0;
+  let totalOrders = 0;
+  let completedOrders = 0;
+  let cancelledOrders = 0;
+  const topItems: Record<string, number> = {};
+  const topItemsRevenue: Record<string, number> = {};
+  const categoryRevenue: Record<string, number> = {};
+  const categoryItems: Record<string, number> = {};
+  const dailyRevenueTrend: Record<string, number> = {};
+  const weekdayRevenue: Record<string, number> = {};
+  const weekdayCounts: Record<string, number> = {};
+  const hourlyRevenue: Record<string, number> = {};
+
+  let bestDay = '';
+  let highestRevenueDay = 0;
+  let itemsCountSum = 0;
+  let repeatCustomers = 0;
+  let highestSingleOrder = 0;
+
+  const sortedDocs = [...dailyDocs].sort((a, b) => a.date.localeCompare(b.date));
+
+  sortedDocs.forEach((d) => {
+    totalRevenue += safeNumber(d.totalRevenue, 0);
+    totalOrders += safeNumber(d.totalOrders, 0);
+    completedOrders += safeNumber(d.completedOrders ?? d.totalOrders, 0);
+    cancelledOrders += safeNumber(d.cancelledOrders, 0);
+    dailyRevenueTrend[d.date] = safeNumber(d.totalRevenue, 0);
+    itemsCountSum += safeNumber(d.itemsCountSum, 0);
+    repeatCustomers += safeNumber(d.repeatCustomers, 0);
+
+    if (safeNumber(d.highestSingleOrder, 0) > highestSingleOrder) {
+      highestSingleOrder = safeNumber(d.highestSingleOrder, 0);
+    }
+
+    Object.entries(d.hourlyRevenue || {}).forEach(([h, rev]) => {
+      hourlyRevenue[h] = (hourlyRevenue[h] || 0) + safeNumber(rev, 0);
+    });
+    Object.entries(d.topItems || {}).forEach(([name, qty]) => {
+      topItems[name] = (topItems[name] || 0) + safeNumber(qty, 0);
+    });
+    Object.entries(d.topItemsRevenue || {}).forEach(([name, rev]) => {
+      topItemsRevenue[name] = (topItemsRevenue[name] || 0) + safeNumber(rev, 0);
+    });
+    Object.entries(d.categoryRevenue || {}).forEach(([cat, rev]) => {
+      categoryRevenue[cat] = (categoryRevenue[cat] || 0) + safeNumber(rev, 0);
+    });
+    Object.entries(d.categoryItems || {}).forEach(([cat, qty]) => {
+      categoryItems[cat] = (categoryItems[cat] || 0) + safeNumber(qty, 0);
+    });
+
+    if (d.dayOfWeek) {
+      weekdayRevenue[d.dayOfWeek] = (weekdayRevenue[d.dayOfWeek] || 0) + safeNumber(d.totalRevenue, 0);
+      weekdayCounts[d.dayOfWeek] = (weekdayCounts[d.dayOfWeek] || 0) + 1;
+    }
+
+    if (safeNumber(d.totalRevenue, 0) > highestRevenueDay) {
+      highestRevenueDay = safeNumber(d.totalRevenue, 0);
+      bestDay = d.date;
+    }
+  });
+
+  if (monthOrders && monthOrders.length > 0) {
+    const countsByCustomer = new Map<string, number>();
+    monthOrders.filter((o) => isCompletedStatus(o.status)).forEach((o) => {
+      const cid = typeof o.customerId === 'string' ? o.customerId.trim() : '';
+      if (cid) countsByCustomer.set(cid, (countsByCustomer.get(cid) || 0) + 1);
+    });
+    let monthRepeats = 0;
+    countsByCustomer.forEach((cnt) => {
+      if (cnt > 1) monthRepeats += cnt - 1;
+    });
+    repeatCustomers = monthRepeats;
+  }
+
+  const weekdayAverages: Record<string, number> = {};
+  DAYS_OF_WEEK.forEach((d) => {
+    const sum = weekdayRevenue[d] || 0;
+    const count = weekdayCounts[d] || 1;
+    weekdayAverages[d] = Math.round(sum / count);
+  });
+
+  const denom = completedOrders > 0 ? completedOrders : totalOrders;
+  const averageItemsPerOrder = denom > 0 ? Math.round((itemsCountSum / denom) * 10) / 10 : 0;
+
+  let bestHour = '--';
+  let maxHourlyRev = 0;
+  Object.entries(hourlyRevenue).forEach(([h, rev]) => {
+    if (rev > maxHourlyRev) {
+      maxHourlyRev = rev;
+      bestHour = `${h}:00`;
+    }
+  });
+
+  return {
+    month: monthStr,
+    daysElapsed: sortedDocs.length,
+    totalRevenue: Math.round(totalRevenue * 100) / 100,
+    totalOrders,
+    completedOrders,
+    cancelledOrders,
+    topItems,
+    topItemsRevenue,
+    categoryRevenue,
+    categoryItems,
+    weekdayAverages,
+    weekdayRevenue,
+    weekdayCounts,
+    uniqueDates: sortedDocs.map((d) => d.date),
+    bestDay,
+    highestRevenueDay,
+    dailyRevenueTrend,
+    lastUpdated: sortedDocs[sortedDocs.length - 1]?.date || monthStr,
+    averageItemsPerOrder,
+    repeatCustomers,
+    highestSingleOrder,
+    bestHour,
+    peakHour: bestHour,
+    itemsCountSum,
+    hourlyRevenue,
+  };
+}
+
+/**
+ * Compute MonthAnalytics purely from real order documents for YYYY-MM.
+ */
+export function computeMonthAnalyticsFromOrders(
+  monthStr: string,
+  rawOrders: Order[]
+): MonthAnalytics | null {
+  const monthOrders = rawOrders.filter((o) => getOrderDateIST(o).startsWith(monthStr));
+  if (monthOrders.length === 0) return null;
+
+  const uniqueDates = Array.from(new Set(monthOrders.map((o) => getOrderDateIST(o)))).sort();
+  const dailyDocs = uniqueDates
+    .map((d) => computeDayAnalyticsFromOrders(d, monthOrders))
+    .filter((d): d is DayAnalytics => d !== null);
+
+  return aggregateDailyDocsToMonth(monthStr, dailyDocs, monthOrders);
+}
+
+/**
+ * Fetch orders for an IST date range, merging static demo orders ONLY for preview-spice-restaurant.
+ */
+export async function fetchOrdersForDateRange(
+  restaurantId: string,
+  startDate: string,
+  endDate: string
+): Promise<Order[]> {
+  const ordersRef = collection(db, 'restaurants', restaurantId, 'orders');
+  const q = query(
+    ordersRef,
+    where('orderDate', '>=', startDate),
+    where('orderDate', '<=', endDate)
+  );
+  const snap = await getDocs(q);
+  const liveOrders = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Order));
+  return mergeOrdersWithStaticDemo(restaurantId, startDate, endDate, liveOrders);
+}
+
+/**
+ * Real-time subscription to orders in an IST date range for live analytics updates.
+ */
+export function subscribeToAnalyticsOrders(
+  restaurantId: string,
+  startDate: string,
+  endDate: string,
+  onOrders: (orders: Order[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const ordersRef = collection(db, 'restaurants', restaurantId, 'orders');
+  const q = query(
+    ordersRef,
+    where('orderDate', '>=', startDate),
+    where('orderDate', '<=', endDate)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const liveOrders = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Order));
+      const merged = mergeOrdersWithStaticDemo(restaurantId, startDate, endDate, liveOrders);
+      onOrders(merged);
+    },
+    (err) => {
+      console.error('subscribeToAnalyticsOrders error:', err);
+      if (onError) onError(err);
+    }
+  );
+}
 
 /**
  * Fetch daily analytics for a single day.
- * Returns null if document doesn't exist.
+ * Computes from real orders first so analytics always match Orders/Dashboard.
+ * Falls back to the pre-aggregated analytics doc for archived days with no order docs.
  */
 export async function fetchDayAnalytics(restaurantId: string, dateStr: string): Promise<DayAnalytics | null> {
+  try {
+    const orders = await fetchOrdersForDateRange(restaurantId, dateStr, dateStr);
+    const computed = computeDayAnalyticsFromOrders(dateStr, orders);
+    if (computed) return computed;
+  } catch (err) {
+    console.warn('fetchDayAnalytics orders query failed, falling back to rollup doc:', err);
+  }
+
+  if (isPreviewRestaurantId(restaurantId)) return null;
   const snap = await getDoc(doc(db, 'restaurants', restaurantId, 'analytics', dateStr));
   if (!snap.exists()) return null;
   return snap.data() as DayAnalytics;
@@ -26,149 +362,80 @@ export async function fetchDayAnalytics(restaurantId: string, dateStr: string): 
 
 /**
  * Fetch daily analytics for a list of dates (e.g. last 7 days).
+ * Uses a single range query against orders, falling back to rollup docs for empty non-demo days.
  */
 export async function fetchWeekAnalytics(restaurantId: string, dates: string[]): Promise<DayAnalytics[]> {
-  const promises = dates.map(date => getDoc(doc(db, 'restaurants', restaurantId, 'analytics', date)));
-  const snaps = await Promise.all(promises);
-  return snaps
-    .filter(snap => snap.exists())
-    .map(snap => snap.data() as DayAnalytics);
+  if (dates.length === 0) return [];
+  const sortedDates = [...dates].sort();
+  const startDate = sortedDates[0];
+  const endDate = sortedDates[sortedDates.length - 1];
+
+  let orders: Order[] = [];
+  try {
+    orders = await fetchOrdersForDateRange(restaurantId, startDate, endDate);
+  } catch (err) {
+    console.warn('fetchWeekAnalytics orders query failed, falling back to rollup docs:', err);
+  }
+
+  const results: DayAnalytics[] = [];
+  const missingDates: string[] = [];
+
+  for (const date of sortedDates) {
+    const computed = computeDayAnalyticsFromOrders(date, orders);
+    if (computed) {
+      results.push(computed);
+    } else {
+      missingDates.push(date);
+    }
+  }
+
+  if (missingDates.length > 0 && !isPreviewRestaurantId(restaurantId)) {
+    const fallbackSnaps = await Promise.all(
+      missingDates.map((date) => getDoc(doc(db, 'restaurants', restaurantId, 'analytics', date)))
+    );
+    fallbackSnaps.forEach((snap) => {
+      if (snap.exists()) results.push(snap.data() as DayAnalytics);
+    });
+  }
+
+  return results.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /**
- * Fetch monthly analytics rollup document.
- * If not found, falls back to reading daily documents for that month.
+ * Fetch monthly analytics rollup.
+ * Computes from real orders first so analytics always match Orders/Dashboard.
+ * Falls back to analyticsMonthly / daily rollup docs when no order docs exist.
  */
 export async function fetchMonthAnalytics(restaurantId: string, monthStr: string): Promise<MonthAnalytics | null> {
+  try {
+    const orders = await fetchOrdersForDateRange(restaurantId, `${monthStr}-01`, `${monthStr}-31`);
+    const computed = computeMonthAnalyticsFromOrders(monthStr, orders);
+    if (computed) return computed;
+  } catch (err) {
+    console.warn('fetchMonthAnalytics orders query failed, falling back to rollup doc:', err);
+  }
+
+  if (isPreviewRestaurantId(restaurantId)) return null;
+
   const monthlyDocRef = doc(db, 'restaurants', restaurantId, 'analyticsMonthly', monthStr);
   const monthlySnap = await getDoc(monthlyDocRef);
-  
   if (monthlySnap.exists()) {
     return monthlySnap.data() as MonthAnalytics;
   }
 
   // Fallback: Read daily documents of that month (maximum 31 reads)
-  // Fetch daily collection
   const colRef = collection(db, 'restaurants', restaurantId, 'analytics');
-  // Date range query to only fetch docs matching this month YYYY-MM
   const q = query(
     colRef,
     where('date', '>=', `${monthStr}-01`),
     where('date', '<=', `${monthStr}-31`),
     limit(31)
   );
-  
   const snaps = await getDocs(q);
   if (snaps.empty) return null;
 
-  const dailyDocs = snaps.docs.map(d => d.data() as DayAnalytics);
-  
-  // Aggregate daily docs client-side into a single MonthAnalytics object
-  let totalRevenue = 0;
-  let totalOrders = 0;
-  const topItems: Record<string, number> = {};
-  const topItemsRevenue: Record<string, number> = {};
-  const categoryRevenue: Record<string, number> = {};
-  const dailyRevenueTrend: Record<string, number> = {};
-  
-  let bestDay = '';
-  let highestRevenueDay = 0;
-
-  const weekdayRevenue: Record<string, number> = {};
-  const weekdayCounts: Record<string, number> = {};
-
-  let itemsCountSum = 0;
-  let repeatCustomers = 0;
-  let highestSingleOrder = 0;
-  const hourlyRevenue: Record<string, number> = {};
-
-  dailyDocs.forEach(doc => {
-    totalRevenue += doc.totalRevenue || 0;
-    totalOrders += doc.totalOrders || 0;
-    dailyRevenueTrend[doc.date] = doc.totalRevenue || 0;
-    
-    // Items count sum and repeat customers
-    itemsCountSum += doc.itemsCountSum || 0;
-    repeatCustomers += doc.repeatCustomers || 0;
-
-    // Highest single order
-    if ((doc.highestSingleOrder || 0) > highestSingleOrder) {
-      highestSingleOrder = doc.highestSingleOrder;
-    }
-
-    // Hourly revenue
-    if (doc.hourlyRevenue) {
-      Object.entries(doc.hourlyRevenue).forEach(([h, rev]) => {
-        hourlyRevenue[h] = (hourlyRevenue[h] || 0) + rev;
-      });
-    }
-
-    // Top items
-    Object.keys(doc.topItems || {}).forEach(name => {
-      topItems[name] = (topItems[name] || 0) + doc.topItems[name];
-    });
-
-    // Top items revenue
-    Object.keys(doc.topItemsRevenue || {}).forEach(name => {
-      topItemsRevenue[name] = (topItemsRevenue[name] || 0) + (doc.topItemsRevenue?.[name] || 0);
-    });
-
-    // Category Revenue
-    Object.keys(doc.categoryRevenue || {}).forEach(cat => {
-      categoryRevenue[cat] = (categoryRevenue[cat] || 0) + doc.categoryRevenue[cat];
-    });
-
-    // Weekdays
-    const dayOfWeek = doc.dayOfWeek;
-    if (dayOfWeek) {
-      weekdayRevenue[dayOfWeek] = (weekdayRevenue[dayOfWeek] || 0) + (doc.totalRevenue || 0);
-      weekdayCounts[dayOfWeek] = (weekdayCounts[dayOfWeek] || 0) + 1;
-    }
-
-    // Best day
-    if ((doc.totalRevenue || 0) > highestRevenueDay) {
-      highestRevenueDay = doc.totalRevenue || 0;
-      bestDay = doc.date;
-    }
-  });
-
-  const weekdayAverages: Record<string, number> = {};
-  ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].forEach(d => {
-    const sum = weekdayRevenue[d] || 0;
-    const count = weekdayCounts[d] || 1;
-    weekdayAverages[d] = Math.round(sum / count);
-  });
-
-  const averageItemsPerOrder = totalOrders > 0 ? Math.round((itemsCountSum / totalOrders) * 10) / 10 : 0;
-  let bestHour = '--';
-  let maxHourlyRev = 0;
-  Object.entries(hourlyRevenue).forEach(([h, rev]) => {
-    if (rev > maxHourlyRev) {
-      maxHourlyRev = rev;
-      bestHour = h + ':00';
-    }
-  });
-
-  return {
-    month: monthStr,
-    daysElapsed: dailyDocs.length,
-    totalRevenue,
-    totalOrders,
-    topItems,
-    topItemsRevenue,
-    categoryRevenue,
-    weekdayAverages,
-    bestDay,
-    highestRevenueDay,
-    dailyRevenueTrend,
-    lastUpdated: dailyDocs.length > 0 ? dailyDocs[dailyDocs.length - 1].date : monthStr,
-    averageItemsPerOrder,
-    repeatCustomers,
-    highestSingleOrder,
-    bestHour,
-    itemsCountSum,
-    hourlyRevenue
-  };
+  const dailyDocs = snaps.docs.map((d) => d.data() as DayAnalytics);
+  return aggregateDailyDocsToMonth(monthStr, dailyDocs);
 }
 
 /**
@@ -312,7 +579,7 @@ export async function updateOrderStatusAndAnalytics(
 
     const orderItems = Array.isArray(order.items) ? order.items : [];
     const orderItemsCount = orderItems.reduce((sum, item) => sum + safeNumber(item.qty, 1), 0);
-    const totalAmount = safeNumber(order.totalAmount, 0);
+    const totalAmount = safeNumber(order.totalAmount ?? order.total, 0);
 
     // 2. Prepare Daily Analytics using structured nested maps
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

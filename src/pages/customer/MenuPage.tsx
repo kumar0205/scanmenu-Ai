@@ -20,7 +20,6 @@ import { AiMenuAssistant } from '../../components/AiMenuAssistant';
 import type { AiOrderPayload } from '../../utils/aiApi';
 import { isPreviewRestaurant, isPreviewSlug } from '../../lib/previewData';
 import { getMinDailyOrderCounter } from '../../lib/demoSeedData';
-import { previewStore } from '../../lib/previewStore';
 let top3SetCache: Set<string> = new Set();
 function updateTop3Cache(allItems: MenuItem[]) {
   const scored = allItems.map(item => {
@@ -61,18 +60,6 @@ export default function MenuPage() {
       if (!queryTable || !restaurant?.id) return;
       if (queryTable === tableId || queryTable === tableNumber) return; // Already resolved
 
-      if (isPreview) {
-        const previewTable = previewStore.getTableById(queryTable);
-        if (previewTable) {
-          setTableNumber(previewTable.number);
-          setTableId(previewTable.id);
-        } else {
-          setTableNumber(queryTable);
-          setTableId(queryTable);
-        }
-        return;
-      }
-
       if (hasFirebase) {
         try {
           const tableData = await getTableById(restaurant.id, queryTable);
@@ -94,7 +81,7 @@ export default function MenuPage() {
       }
     }
     resolveTable();
-  }, [queryTable, restaurant?.id, tableId, tableNumber, setTableNumber, setTableId, hasFirebase, isPreview]);
+  }, [queryTable, restaurant?.id, tableId, tableNumber, setTableNumber, setTableId, hasFirebase]);
 
   useEffect(() => {
     if (hasFirebase) {
@@ -601,8 +588,18 @@ export default function MenuPage() {
     setCartOpen(true);
   }
 
+  useEffect(() => {
+    if (restaurant?.name) {
+      document.title = `${restaurant.name} — Menu`;
+    }
+  }, [restaurant?.name]);
+
   async function handlePlaceDeliveryOrder(selectedAddress: any, coupon: any | null, discountAmount: number) {
     if (!restaurant) return;
+    if (restaurant.settings?.ordering?.delivery === false) {
+      toast.error('Online delivery is currently disabled for this restaurant.');
+      return;
+    }
     setPlacing(true);
     try {
       if (isPreview) {
@@ -825,7 +822,7 @@ export default function MenuPage() {
           <section className="relative pt-15 md:pt-0 text-left md:rounded-2xl md:overflow-hidden md:mb-6">
             <div className="relative h-[280px] overflow-hidden">
               <BlurImage
-                src={restaurant.coverImageUrl || restaurant.logoUrl || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=800'}
+                src={restaurant.coverImageUrl || restaurant.coverImages?.[0] || restaurant.logoUrl || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=800'}
                 width={1200}
                 alt="Cover"
                 className="w-full h-full"
@@ -1425,6 +1422,7 @@ export default function MenuPage() {
                     cartTotal={cartTotal}
                     cartItems={cart}
                     currency={restaurant?.currency || '₹'}
+                    deliveryEnabled={restaurant?.settings?.ordering?.delivery !== false}
                     onPlaceOrder={handlePlaceDeliveryOrder}
                     placing={placing}
                   />

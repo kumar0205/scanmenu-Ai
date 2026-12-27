@@ -18,8 +18,7 @@ import {
 } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import type { MenuItem, Table, OrderItem } from '../../types';
-import { previewStore } from '../../lib/previewStore';
-import { isPreviewRestaurantId } from '../../lib/previewData';
+import { DEFAULT_PREVIEW_TABLES, isPreviewRestaurantId } from '../../lib/previewData';
 import { getMinDailyOrderCounter } from '../../lib/demoSeedData';
 
 interface PlaceOrderModalProps {
@@ -32,7 +31,7 @@ interface CartItem extends OrderItem {
 }
 
 export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
-  const { user, restaurant, restaurantId, isDemo } = useAuthContext();
+  const { user, restaurant, restaurantId } = useAuthContext();
   const { categories, items, loading: menuLoading } = useMenu(restaurantId);
 
   // Database lists
@@ -65,22 +64,22 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
   // Fetch Tables
   useEffect(() => {
     if (!restaurantId || !open) return;
-    if (isDemo || isPreviewRestaurantId(restaurantId)) {
-      return previewStore.subscribeTables((loadedTables) => {
-        setTables(loadedTables);
-        if (loadedTables.length > 0 && !selectedTableNumber) {
-          setSelectedTableNumber(loadedTables[0].number);
-        }
-      });
-    }
+    const isDemoRest = isPreviewRestaurantId(restaurantId);
+    const tablesAlreadySeeded = Boolean(
+      (restaurant as { demoSeeded?: { tables?: boolean } } | null)?.demoSeeded?.tables
+    );
     const unsub = subscribeToTables(restaurantId, (loadedTables) => {
-      setTables(loadedTables);
-      if (loadedTables.length > 0 && !selectedTableNumber) {
-        setSelectedTableNumber(loadedTables[0].number);
+      const resolved =
+        loadedTables.length > 0 || !isDemoRest || tablesAlreadySeeded
+          ? loadedTables
+          : DEFAULT_PREVIEW_TABLES;
+      setTables(resolved);
+      if (resolved.length > 0 && !selectedTableNumber) {
+        setSelectedTableNumber(resolved[0].number);
       }
     });
     return unsub;
-  }, [restaurantId, open, isDemo]);
+  }, [restaurantId, open, restaurant]);
 
   // Reset states when modal closes/opens
   useEffect(() => {

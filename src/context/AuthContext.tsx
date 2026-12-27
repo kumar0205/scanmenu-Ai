@@ -5,9 +5,9 @@ import { getRestaurantByOwnerId } from '../firebase/db';
 import type { Restaurant } from '../types';
 import { doc, getDoc, collection, getDocs, query, limit, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { previewStore } from '../lib/previewStore';
-import { isPreviewRestaurantId } from '../lib/previewData';
+import { DEFAULT_PREVIEW_RESTAURANT, PREVIEW_RESTAURANT_ID, isPreviewRestaurantId } from '../lib/previewData';
 import { isDemoWaiterSession, clearDemoWaiterSession } from '../firebase/staffAuth';
+import { useDemoAccess } from '../hooks/useDemoAccess';
 
 interface AuthContextType {
   user: User | null;
@@ -18,6 +18,8 @@ interface AuthContextType {
   setRestaurant: (r: Restaurant | null) => void;
   setDemoRole: (role: 'owner' | 'waiter') => void;
   isDemo: boolean;
+  demoModifyAccess: boolean;
+  isDemoLocked: boolean;
   globalStartDate: string;
   globalEndDate: string;
   setGlobalDateRange: (start: string, end: string) => void;
@@ -32,12 +34,15 @@ const AuthContext = createContext<AuthContextType>({
   setRestaurant: () => {},
   setDemoRole: () => {},
   isDemo: false,
+  demoModifyAccess: false,
+  isDemoLocked: false,
   globalStartDate: '',
   globalEndDate: '',
   setGlobalDateRange: () => {},
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { demoModifyAccess } = useDemoAccess();
   const [globalStartDate, setGlobalStartDate] = useState(() => {
     const now = new Date();
     const istTime = new Date(now.getTime() + (330 * 60000));
@@ -67,12 +72,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [isDemo, setIsDemo] = useState(false);
 
+  const isDemoLocked = Boolean(
+    (isDemo || isPreviewRestaurantId(restaurant?.id)) &&
+    userRole !== 'superAdmin' &&
+    !demoModifyAccess
+  );
+
   const handleSetRestaurant = (r: Restaurant | null) => {
     setRestaurant(r);
     if (isDemo || isPreviewRestaurantId(r?.id)) {
-      if (r) {
-        previewStore.updateRestaurant(r);
-      }
       return;
     }
     if (r) {
@@ -172,8 +180,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.removeItem('scanmenu_user_restaurant');
           setIsDemo(true);
           setUserRole(isDemoWaiterSession() ? 'waiter' : 'owner');
-          setRestaurant(previewStore.getRestaurant());
-          setLoading(false);
+          try {
+            const demoSnap = await getDoc(doc(db, 'restaurants', PREVIEW_RESTAURANT_ID));
+            if (isMounted) {
+              if (demoSnap.exists()) {
+                const raw = demoSnap.data() as Partial<Restaurant>;
+                setRestaurant({
+                  ...DEFAULT_PREVIEW_RESTAURANT,
+                  ...raw,
+                  id: demoSnap.id,
+                  rewards: { ...DEFAULT_PREVIEW_RESTAURANT.rewards, ...(raw.rewards ?? {}) },
+                  tax: { ...DEFAULT_PREVIEW_RESTAURANT.tax!, ...(raw.tax ?? {}) },
+                });
+              } else {
+                setRestaurant(DEFAULT_PREVIEW_RESTAURANT);
+              }
+            }
+          } catch {
+            if (isMounted) {
+              setRestaurant(DEFAULT_PREVIEW_RESTAURANT);
+            }
+          } finally {
+            if (isMounted) setLoading(false);
+          }
         }
       }
     });
@@ -184,29 +213,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!restaurant?.id) return;
+    const targetId = isDemo ? PREVIEW_RESTAURANT_ID : restaurant?.id;
+    if (!targetId) return;
     let isMounted = true;
-    if (isDemo || isPreviewRestaurantId(restaurant.id)) {
-      const unsub = previewStore.subscribeRestaurant((updated) => {
-        if (isMounted) {
-          setRestaurant(updated);
-        }
-      });
-      return () => {
-        isMounted = false;
-        unsub();
-      };
-    }
 
-    const unsub = onSnapshot(doc(db, 'restaurants', restaurant.id), (docSnap) => {
-      if (docSnap.exists() && isMounted) {
-        const updated = { id: docSnap.id, ...docSnap.data() } as Restaurant;
-        if (JSON.stringify(updated) !== localStorage.getItem('scanmenu_user_restaurant')) {
+    const unsub = onSnapshot(
+      doc(db, 'restaurants', targetId),
+      (docSnap) => {
+        if (!isMounted) return;
+        if (docSnap.exists()) {
+          const raw = docSnap.data() as Partial<Restaurant>;
+          const updated = isPreviewRestaurantId(docSnap.id)
+            ? ({
+                ...DEFAULT_PREVIEW_RESTAURANT,
+                ...raw,
+                id: docSnap.id,
+                rewards: { ...DEFAULT_PREVIEW_RESTAURANT.rewards, ...(raw.rewards ?? {}) },
+                tax: { ...DEFAULT_PREVIEW_RESTAURANT.tax!, ...(raw.tax ?? {}) },
+              } as Restaurant)
+            : ({ id: docSnap.id, ...raw } as Restaurant);
           setRestaurant(updated);
-          localStorage.setItem('scanmenu_user_restaurant', JSON.stringify(updated));
+          if (!isDemo && !isPreviewRestaurantId(updated.id)) {
+            localStorage.setItem('scanmenu_user_restaurant', JSON.stringify(updated));
+          }
+        } else if (isPreviewRestaurantId(targetId)) {
+          setRestaurant(DEFAULT_PREVIEW_RESTAURANT);
         }
+      },
+      (err) => {
+        console.warn('Restaurant snapshot error:', err);
       }
-    });
+    );
     return () => {
       isMounted = false;
       unsub();
@@ -214,7 +251,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [restaurant?.id, isDemo]);
 
   return (
-    <AuthContext.Provider value={{ user, userRole, restaurant, restaurantId: restaurant?.id ?? null, loading, setRestaurant: handleSetRestaurant, setDemoRole, isDemo, globalStartDate, globalEndDate, setGlobalDateRange }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        userRole,
+        restaurant,
+        restaurantId: restaurant?.id ?? null,
+        loading,
+        setRestaurant: handleSetRestaurant,
+        setDemoRole,
+        isDemo,
+        demoModifyAccess,
+        isDemoLocked,
+        globalStartDate,
+        globalEndDate,
+        setGlobalDateRange,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

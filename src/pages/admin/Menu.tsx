@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Plus, FolderPlus, Pencil, Trash2, Loader2, Zap, FileSpreadsheet, Download, Sparkles } from 'lucide-react';
+import { Plus, FolderPlus, Pencil, Trash2, Loader2, Zap, FileSpreadsheet, Download, Sparkles, Lock } from 'lucide-react';
 import { AdminHeader } from '../../components/layout/AdminHeader';
 import { Button } from '../../components/ui/Button';
 import { Input, Textarea } from '../../components/ui/Input';
@@ -14,9 +14,10 @@ import { uploadToCloudinary } from '../../utils/cloudinary';
 import { Timestamp } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import type { MenuItem, Category } from '../../types';
-import { previewStore } from '../../lib/previewStore';
 import { isPreviewRestaurantId } from '../../lib/previewData';
+import { ensureDemoMenuSeeded } from '../../lib/bootstrapDemoFirestore';
 import { indexRestaurantMenuForAi, AiApiError } from '../../utils/aiApi';
+import { DEMO_LOCKED_MESSAGE } from '../../hooks/useDemoAccess';
 
 
 interface ItemForm {
@@ -68,7 +69,12 @@ function parseCsvLine(line: string): string[] {
 }
 
 export default function Menu() {
-  const { restaurantId, restaurant, setRestaurant, isDemo } = useAuthContext();
+  const { restaurantId, restaurant, setRestaurant, isDemo, isDemoLocked } = useAuthContext();
+  const blockIfLocked = () => {
+    if (!isDemoLocked) return false;
+    toast.error(DEMO_LOCKED_MESSAGE);
+    return true;
+  };
   const { t } = useI18n();
   const { categories, items, loading } = useMenu(restaurantId);
   const [aiSyncing, setAiSyncing] = useState(false);
@@ -93,6 +99,7 @@ export default function Menu() {
   const filtered = activeCategory === 'all' ? items : items.filter(i => i.categoryId === activeCategory);
 
   async function saveCategory() {
+    if (blockIfLocked()) return;
     const name = catName.trim();
     if (!name) {
       toast.error('Category name is required');
@@ -104,9 +111,8 @@ export default function Menu() {
     }
     setSaving(true);
     try {
-      if (isDemo || isPreviewRestaurantId(restaurantId)) {
-        previewStore.addCategory({ name, order: categories.length, isActive: true });
-      } else if (restaurantId) {
+      if (restaurantId) {
+        await ensureDemoMenuSeeded(restaurantId);
         await addCategory(restaurantId, { name, order: categories.length, isActive: true });
       }
       toast.success(t('generic.success'));
@@ -116,12 +122,14 @@ export default function Menu() {
   }
 
   function handleDragStart(e: React.DragEvent, index: number) {
+    if (blockIfLocked()) { e.preventDefault(); return; }
     setDraggedIndex(index);
     e.dataTransfer.effectAllowed = 'move';
   }
 
   async function handleDrop(e: React.DragEvent, targetIndex: number) {
     e.preventDefault();
+    if (blockIfLocked()) return;
     if (draggedIndex === null || draggedIndex === targetIndex) return;
 
     const reordered = [...categories];
@@ -131,21 +139,10 @@ export default function Menu() {
     setDraggedIndex(null);
     setDragOverIndex(null);
 
-    if (isDemo || isPreviewRestaurantId(restaurantId)) {
-      reordered.forEach((cat, idx) => {
-        if (cat.order !== idx) {
-          previewStore.updateCategory(cat.id, { order: idx });
-        }
-      });
-      toast.success('Category order updated (Preview)');
-      return;
-    }
-
-    if (!restaurantId) {
-      return;
-    }
+    if (!restaurantId) return;
 
     try {
+      await ensureDemoMenuSeeded(restaurantId);
       const promises = reordered.map((cat, idx) => {
         if (cat.order !== idx) {
           return updateCategory(restaurantId, cat.id, { order: idx });
@@ -160,12 +157,14 @@ export default function Menu() {
   }
 
   function openAddItem() {
+    if (blockIfLocked()) return;
     setEditItem(null);
     setItemForm({ ...emptyForm, categoryId: categories[0]?.id ?? '' });
     setItemModal(true);
   }
 
   function openEditItem(item: MenuItem) {
+    if (blockIfLocked()) return;
     setEditItem(item);
     setItemForm({ 
       name: item.name, 
@@ -255,13 +254,8 @@ export default function Menu() {
         isCombo: itemForm.isCombo || false,
         comboPrices: itemForm.isCombo ? (itemForm.comboPrices || []) : [],
       };
-      if (isDemo || isPreviewRestaurantId(restaurantId)) {
-        if (editItem) {
-          previewStore.updateMenuItem(editItem.id, data);
-        } else {
-          previewStore.addMenuItem(data);
-        }
-      } else if (restaurantId) {
+      if (restaurantId) {
+        await ensureDemoMenuSeeded(restaurantId);
         if (editItem) {
           await updateMenuItem(restaurantId, editItem.id, data);
         } else {
@@ -284,8 +278,8 @@ export default function Menu() {
       comboPrices?: Array<{ persons: number; price: number }>;
     }>
   ) {
-    if (!restaurantId) return;
-    const usePreview = isDemo || isPreviewRestaurantId(restaurantId);
+    if (!restaurantId || blockIfLocked()) return;
+    await ensureDemoMenuSeeded(restaurantId);
     
     const categoryCache: Record<string, string> = {};
     categories.forEach(c => {
@@ -305,9 +299,7 @@ export default function Menu() {
           order: currentCategoryIndex++,
           isActive: true
         };
-        catId = usePreview
-          ? previewStore.addCategory(catPayload)
-          : await addCategory(restaurantId, catPayload);
+        catId = await addCategory(restaurantId, catPayload);
         categoryCache[catKey] = catId;
       }
 
@@ -325,11 +317,7 @@ export default function Menu() {
         comboPrices: item.comboPrices || []
       };
 
-      if (usePreview) {
-        previewStore.addMenuItem(itemPayload);
-      } else {
-        await addMenuItem(restaurantId, itemPayload);
-      }
+      await addMenuItem(restaurantId, itemPayload);
     }
   }
 
@@ -445,29 +433,29 @@ export default function Menu() {
   }
 
   async function toggleAvailable(item: MenuItem) {
-    if (isDemo || isPreviewRestaurantId(restaurantId)) {
-      previewStore.updateMenuItem(item.id, { isAvailable: !item.isAvailable });
-    } else if (restaurantId) {
+    if (blockIfLocked()) return;
+    if (restaurantId) {
+      await ensureDemoMenuSeeded(restaurantId);
       await updateMenuItem(restaurantId, item.id, { isAvailable: !item.isAvailable });
     }
     toast.success(t('generic.success'));
   }
 
   async function handleDeleteItem(item: MenuItem) {
+    if (blockIfLocked()) return;
     if (!confirm(`${t('generic.delete')} "${item.name}"?`)) return;
-    if (isDemo || isPreviewRestaurantId(restaurantId)) {
-      previewStore.deleteMenuItem(item.id);
-    } else if (restaurantId) {
+    if (restaurantId) {
+      await ensureDemoMenuSeeded(restaurantId);
       await deleteMenuItem(restaurantId, item.id);
     }
     toast.success(t('menu.itemDeleted'));
   }
 
   async function handleDeleteCategory(cat: Category) {
+    if (blockIfLocked()) return;
     if (!confirm(`${t('generic.delete')} "${cat.name}"?`)) return;
-    if (isDemo || isPreviewRestaurantId(restaurantId)) {
-      previewStore.deleteCategory(cat.id);
-    } else if (restaurantId) {
+    if (restaurantId) {
+      await ensureDemoMenuSeeded(restaurantId);
       await deleteCategory(restaurantId, cat.id);
     }
     toast.success(t('generic.success'));
@@ -503,11 +491,19 @@ export default function Menu() {
     <div className="bg-[#F8FAFC] dark:bg-premium-bg min-h-screen text-slate-900 dark:text-premium-text transition-colors duration-200">
       <AdminHeader title={t('header.title.menu')} />
       <div className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-6">
+        {isDemoLocked && (
+          <div className="bg-rose-500/10 border border-rose-500/25 rounded-2xl px-4 py-3 flex items-center gap-3 text-sm text-rose-800 dark:text-rose-200">
+            <Lock className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <span className="font-semibold">
+              Menu &amp; categories are locked. Super Admin has turned OFF Modify Access for the demo restaurant.
+            </span>
+          </div>
+        )}
         {/* Categories */}
         <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-xl p-5 shadow-sm dark:shadow-premium">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="text-slate-950 dark:text-premium-text font-semibold">Categories</h3>
-            <Button variant="outline" size="sm" onClick={() => setCatModal(true)}>
+            <Button variant="outline" size="sm" disabled={isDemoLocked} onClick={() => { if (blockIfLocked()) return; setCatModal(true); }}>
               <FolderPlus className="w-4 h-4" /> {t('menu.addCategory')}
             </Button>
           </div>
@@ -561,8 +557,9 @@ export default function Menu() {
                   <span className="text-slate-400 dark:text-premium-muted mr-0.5 select-none font-bold">⋮⋮</span>
                   {cat.name}
                   <button
+                    disabled={isDemoLocked}
                     onClick={e => { e.stopPropagation(); handleDeleteCategory(cat); }}
-                    className="ml-0.5 text-slate-400 dark:text-premium-muted hover:text-[#ef4444]"
+                    className="ml-0.5 text-slate-400 dark:text-premium-muted hover:text-[#ef4444] disabled:opacity-40 disabled:cursor-not-allowed"
                   >×</button>
                 </button>
               );
@@ -580,10 +577,10 @@ export default function Menu() {
                   <Sparkles className="w-4 h-4 text-[#3b82f6]" /> <span className="hidden sm:inline">Sync AI</span><span className="sm:hidden">AI</span>
                 </Button>
               )}
-              <Button variant="outline" size="sm" onClick={() => setBulkModal(true)} className="text-xs">
+              <Button variant="outline" size="sm" disabled={isDemoLocked} onClick={() => { if (blockIfLocked()) return; setBulkModal(true); }} className="text-xs">
                 <Zap className="w-4 h-4 text-[#3b82f6]" /> <span className="hidden sm:inline">CSV Import</span><span className="sm:hidden">Import</span>
               </Button>
-              <Button size="sm" onClick={openAddItem} className="text-xs">
+              <Button size="sm" disabled={isDemoLocked} onClick={openAddItem} className="text-xs">
                 <Plus className="w-4 h-4" /> <span className="hidden sm:inline">{t('menu.addItem')}</span><span className="sm:hidden">Add</span>
               </Button>
             </div>
@@ -597,7 +594,7 @@ export default function Menu() {
             <div className="text-center py-12">
               <UtensilsIcon />
               <p className="text-slate-500 dark:text-premium-muted font-medium mt-3">{t('menu.noItems')}</p>
-              <Button className="mt-4" size="sm" onClick={openAddItem}><Plus className="w-4 h-4" /> {t('menu.addItem')}</Button>
+              <Button className="mt-4" size="sm" disabled={isDemoLocked} onClick={openAddItem}><Plus className="w-4 h-4" /> {t('menu.addItem')}</Button>
             </div>
           ) : (
             <div className="space-y-2">
@@ -624,11 +621,11 @@ export default function Menu() {
                     <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-end pl-14 sm:pl-0 shrink-0">
                       <span className="text-[#3b82f6] text-sm font-semibold tabular-nums mr-auto sm:mr-0">{currency}{item.price}</span>
                       {cat && <span className="text-slate-500 dark:text-premium-muted text-xs bg-slate-100 dark:bg-premium-bg px-2 py-0.5 rounded-full shrink-0 hidden md:inline">{cat.name}</span>}
-                      <Toggle checked={item.isAvailable} onChange={() => toggleAvailable(item)} />
-                      <button type="button" onClick={() => openEditItem(item)} aria-label={`Edit ${item.name}`} className="p-1.5 rounded-md text-slate-400 dark:text-premium-muted hover:text-premium-primary hover:bg-slate-100 dark:hover:bg-premium-bg transition-colors opacity-100">
+                      <Toggle checked={item.isAvailable} onChange={() => toggleAvailable(item)} disabled={isDemoLocked} />
+                      <button type="button" disabled={isDemoLocked} onClick={() => openEditItem(item)} aria-label={`Edit ${item.name}`} className="p-1.5 rounded-md text-slate-400 dark:text-premium-muted hover:text-premium-primary hover:bg-slate-100 dark:hover:bg-premium-bg disabled:opacity-40 disabled:cursor-not-allowed transition-colors opacity-100">
                         <Pencil className="w-4 h-4" />
                       </button>
-                      <button type="button" onClick={() => handleDeleteItem(item)} aria-label={`Delete ${item.name}`} className="p-1.5 rounded-md text-slate-400 dark:text-premium-muted hover:text-[#ef4444] hover:bg-slate-100 dark:hover:bg-premium-bg transition-colors opacity-100">
+                      <button type="button" disabled={isDemoLocked} onClick={() => handleDeleteItem(item)} aria-label={`Delete ${item.name}`} className="p-1.5 rounded-md text-slate-400 dark:text-premium-muted hover:text-[#ef4444] hover:bg-slate-100 dark:hover:bg-premium-bg disabled:opacity-40 disabled:cursor-not-allowed transition-colors opacity-100">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>

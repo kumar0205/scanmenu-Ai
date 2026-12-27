@@ -31,6 +31,7 @@ interface DeliveryCheckoutProps {
   cartTotal: number;
   cartItems: any[];
   currency: string;
+  deliveryEnabled?: boolean;
   onPlaceOrder: (address: Address, coupon: any | null, discountAmount: number) => Promise<void>;
   placing: boolean;
 }
@@ -41,6 +42,7 @@ export function DeliveryCheckout({
   cartTotal,
   cartItems,
   currency,
+  deliveryEnabled = true,
   onPlaceOrder,
   placing
 }: DeliveryCheckoutProps) {
@@ -220,6 +222,10 @@ export function DeliveryCheckout({
 
   // 5. Checkout click handler
   function handleCheckoutSubmit() {
+    if (!deliveryEnabled) {
+      toast.error('Online delivery is currently disabled for this restaurant.');
+      return;
+    }
     if (!hasPhoneAuth) {
       setOtpDialogOpen(true);
       return;
@@ -238,6 +244,17 @@ export function DeliveryCheckout({
 
   return (
     <div className="space-y-4">
+      {!deliveryEnabled && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 flex items-start gap-3 text-left">
+          <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <h4 className="font-bold text-xs text-red-800">Online Delivery Paused</h4>
+            <p className="text-[10px] text-red-700 mt-0.5 leading-relaxed">
+              This restaurant is currently not accepting online delivery orders.
+            </p>
+          </div>
+        </div>
+      )}
       {/* Phone verification banner */}
       {!hasPhoneAuth && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-start gap-3 text-left">
@@ -394,7 +411,7 @@ export function DeliveryCheckout({
       <div className="pt-2">
         <button
           onClick={handleCheckoutSubmit}
-          disabled={placing || (hasPhoneAuth && !selectedAddress) || (hasPhoneAuth && cartTotal < minimumOrder)}
+          disabled={!deliveryEnabled || placing || (hasPhoneAuth && !selectedAddress) || (hasPhoneAuth && cartTotal < minimumOrder)}
           className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2 text-sm disabled:opacity-50"
         >
           {placing ? (

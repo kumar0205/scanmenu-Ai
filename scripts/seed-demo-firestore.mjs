@@ -659,6 +659,125 @@ async function main() {
 
   const batch = db.batch();
 
+  // Bootstrap canonical restaurant document (merge so existing Super Admin / live edits are preserved)
+  batch.set(restRef, {
+    name: 'Spice Restaurant',
+    slug: 'spice-restaurant',
+    logoUrl: '',
+    coverImageUrl: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=1200',
+    coverImages: [
+      'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=1200',
+    ],
+    description: 'Authentic Indian spices, wood-fired tandoor & signature biryanis.',
+    phone: '919876543210',
+    address: '42 Spice Garden Road, Banjara Hills, Hyderabad',
+    streetArea: '42 Spice Garden Road, Banjara Hills',
+    town: 'Hyderabad',
+    state: 'Telangana',
+    currency: '₹',
+    googleReviewUrl: 'https://g.page/r/spice-restaurant-preview/review',
+    rewards: {
+      active: true,
+      discountPercent: 10,
+      discountLabel: '10% Off',
+      dessertLabel: 'Free Gulab Jamun',
+      dessertDescription: 'On your next visit',
+    },
+    plan: 'pro',
+    ownerId: 'preview-owner',
+    status: 'active',
+    demoSeeded: { menu: true, tables: true },
+    tax: {
+      cgstEnabled: true,
+      cgstPercent: 2.5,
+      sgstEnabled: true,
+      sgstPercent: 2.5,
+    },
+    settings: {
+      ordering: { qr: true, delivery: true },
+      ai: { autoOrder: true },
+      fees: { platformFee: 5, deliveryFee: 30 },
+      delivery: {
+        radius: 8,
+        minimumOrder: 150,
+        zones: ['Banjara Hills', 'Jubilee Hills', 'Madhapur'],
+        estimatedDeliveryTime: '25-35 mins',
+        places: [
+          { place: 'Banjara Hills', fee: 20 },
+          { place: 'Jubilee Hills', fee: 30 },
+          { place: 'Madhapur', fee: 40 },
+        ],
+      },
+    },
+    createdAt: Timestamp.now(),
+  }, { merge: true });
+
+  // Ensure platform/settings doc exists (default locked if unset)
+  const platformSettingsRef = db.collection('platform').doc('settings');
+  const existingPlatform = await platformSettingsRef.get();
+  if (!existingPlatform.exists) {
+    batch.set(platformSettingsRef, {
+      platformFee: 3,
+      defaultDeliveryFee: 40,
+      maintenanceMode: false,
+      demoModifyAccess: false,
+      defaultRadius: 5,
+      supportNumber: '9876543210',
+      updatedAt: Timestamp.now(),
+    });
+  }
+
+  // Categories
+  const demoCategories = [
+    { id: 'cat-starters', name: 'Starters', order: 0, isActive: true },
+    { id: 'cat-mains', name: 'Main Course', order: 1, isActive: true },
+    { id: 'cat-biryani', name: 'Biryani & Rice', order: 2, isActive: true },
+    { id: 'cat-breads', name: 'Indian Breads', order: 3, isActive: true },
+    { id: 'cat-beverages', name: 'Beverages', order: 4, isActive: true },
+    { id: 'cat-desserts', name: 'Desserts', order: 5, isActive: true },
+  ];
+  for (const cat of demoCategories) {
+    const { id, ...data } = cat;
+    batch.set(restRef.collection('categories').doc(id), data, { merge: true });
+  }
+
+  // Menu items
+  const demoItems = [
+    { id: 'spice-item-1', name: 'Paneer Tikka', description: 'Char-grilled cottage cheese cubes marinated in hung curd and aromatic spices.', price: 240, imageUrl: 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&q=80&w=500', categoryId: 'cat-starters', isVeg: true, isAvailable: true, order: 0, createdAt: minsAgo(1440) },
+    { id: 'spice-item-2', name: 'Chicken 65', description: 'Crispy South Indian spiced chicken tossed with curry leaves and green chillies.', price: 280, imageUrl: 'https://images.unsplash.com/photo-1610057099443-fde8c4d50f91?auto=format&fit=crop&q=80&w=500', categoryId: 'cat-starters', isVeg: false, isAvailable: true, order: 1, createdAt: minsAgo(1440) },
+    { id: 'spice-item-3', name: 'Crispy Corn Pepper', description: 'Golden fried sweet corn kernels tossed with cracked black pepper and spring onions.', price: 180, imageUrl: '/demo-menu/crispy-corn-pepper.jpg', categoryId: 'cat-starters', isVeg: true, isAvailable: true, order: 2, createdAt: minsAgo(1440) },
+    { id: 'spice-item-4', name: 'Butter Chicken', description: 'Tandoor-roasted chicken simmered in velvety tomato and fenugreek butter gravy.', price: 340, imageUrl: 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&q=80&w=500', categoryId: 'cat-mains', isVeg: false, isAvailable: true, order: 3, createdAt: minsAgo(1440) },
+    { id: 'spice-item-5', name: 'Paneer Butter Masala', description: 'Soft paneer simmered in rich cashew-tomato makhani sauce.', price: 270, imageUrl: 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&q=80&w=500', categoryId: 'cat-mains', isVeg: true, isAvailable: true, order: 4, createdAt: minsAgo(1440) },
+    { id: 'spice-item-6', name: 'Dal Tadka', description: 'Yellow lentils tempered with roasted cumin, garlic, and ghee.', price: 210, imageUrl: '/demo-menu/dal-tadka.jpg', categoryId: 'cat-mains', isVeg: true, isAvailable: true, order: 5, createdAt: minsAgo(1440) },
+    { id: 'spice-item-7', name: 'Hyderabadi Chicken Dum Biryani', description: 'Slow-cooked saffron basmati rice layered with marinated spiced chicken and caramelized onions.', price: 320, imageUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&q=80&w=500', categoryId: 'cat-biryani', isVeg: false, isAvailable: true, order: 6, isCombo: true, comboPrices: [{ persons: 1, price: 320 }, { persons: 2, price: 580 }, { persons: 4, price: 1090 }], createdAt: minsAgo(1440) },
+    { id: 'spice-item-8', name: 'Veg Dum Biryani', description: 'Fragrant basmati rice cooked with garden vegetables, mint, and whole garam masala.', price: 250, imageUrl: '/demo-menu/veg-dum-biryani.jpg', categoryId: 'cat-biryani', isVeg: true, isAvailable: true, order: 7, createdAt: minsAgo(1440) },
+    { id: 'spice-item-9', name: 'Garlic Butter Naan', description: 'Clay-oven flatbread topped with fresh roasted garlic and coriander butter.', price: 65, imageUrl: '/demo-menu/garlic-butter-naan.jpg', categoryId: 'cat-breads', isVeg: true, isAvailable: true, order: 8, createdAt: minsAgo(1440) },
+    { id: 'spice-item-10', name: 'Tandoori Roti', description: 'Crisp whole wheat flatbread baked fresh in the tandoor.', price: 40, imageUrl: '/demo-menu/tandoori-roti.jpg', categoryId: 'cat-breads', isVeg: true, isAvailable: true, order: 9, createdAt: minsAgo(1440) },
+    { id: 'spice-item-11', name: 'Mango Lassi', description: 'Chilled creamy yogurt blended with Alphonso mango pulp.', price: 110, imageUrl: '/demo-menu/mango-lassi.jpg', categoryId: 'cat-beverages', isVeg: true, isAvailable: true, order: 10, createdAt: minsAgo(1440) },
+    { id: 'spice-item-12', name: 'Fresh Lime Mint Cooler', description: 'Sparkling lime soda muddled with fresh mint leaves.', price: 85, imageUrl: '/demo-menu/fresh-lime-mint-cooler.jpg', categoryId: 'cat-beverages', isVeg: true, isAvailable: true, order: 11, createdAt: minsAgo(1440) },
+    { id: 'spice-item-13', name: 'Gulab Jamun (2 Pcs)', description: 'Warm khoya dumplings soaked in cardamom saffron syrup.', price: 90, imageUrl: '/demo-menu/gulab-jamun.jpg', categoryId: 'cat-desserts', isVeg: true, isAvailable: true, order: 12, createdAt: minsAgo(1440) },
+    { id: 'spice-item-14', name: 'Double Ka Meetha', description: 'Traditional Hyderabadi saffron bread pudding topped with toasted pistachios.', price: 120, imageUrl: '/demo-menu/double-ka-meetha.jpg', categoryId: 'cat-desserts', isVeg: true, isAvailable: true, order: 13, createdAt: minsAgo(1440) },
+  ];
+  for (const item of demoItems) {
+    const { id, ...data } = item;
+    batch.set(restRef.collection('items').doc(id), data, { merge: true });
+  }
+
+  // Tables
+  const demoTables = [
+    { id: 'spice-t-1', number: '1', status: 'available', currentOrderId: null, qrToken: 'sp01' },
+    { id: 'spice-t-2', number: '2', status: 'occupied', currentOrderId: 'demo-order-02', qrToken: 'sp02' },
+    { id: 'spice-t-3', number: '3', status: 'available', currentOrderId: null, qrToken: 'sp03' },
+    { id: 'spice-t-4', number: '4', status: 'occupied', currentOrderId: 'demo-order-03', qrToken: 'sp04' },
+    { id: 'spice-t-5', number: '5', status: 'available', currentOrderId: null, qrToken: 'sp05' },
+    { id: 'spice-t-6', number: '6', status: 'available', currentOrderId: null, qrToken: 'sp06' },
+    { id: 'spice-t-vip', number: 'VIP', status: 'available', currentOrderId: null, qrToken: 'spvp' },
+  ];
+  for (const table of demoTables) {
+    const { id, ...data } = table;
+    batch.set(restRef.collection('tables').doc(id), data, { merge: true });
+  }
+
   // Orders
   for (const order of todayOrders) {
     const { id, ...data } = order;

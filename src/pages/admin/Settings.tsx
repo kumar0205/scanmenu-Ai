@@ -25,7 +25,8 @@ import {
 import toast from 'react-hot-toast';
 import type { Restaurant } from '../../types';
 import { previewStore } from '../../lib/previewStore';
-import { isPreviewRestaurant, isPreviewRestaurantId } from '../../lib/previewData';
+import { isPreviewRestaurantId } from '../../lib/previewData';
+import { DEMO_LOCKED_MESSAGE } from '../../hooks/useDemoAccess';
 import {
   fetchAiIndexStatus,
   indexRestaurantMenuForAi,
@@ -37,13 +38,27 @@ import {
 
 type RewardSettings = Restaurant['rewards'];
 
+const DEFAULT_REWARDS: RewardSettings = {
+  active: false,
+  discountPercent: 10,
+  discountLabel: '10% Off',
+  dessertLabel: 'Free Dessert',
+  dessertDescription: 'On next order',
+};
+
+const DEFAULT_TAX: NonNullable<Restaurant['tax']> = {
+  cgstEnabled: false,
+  cgstPercent: 9,
+  sgstEnabled: false,
+  sgstPercent: 9,
+};
+
 export default function Settings() {
-  const { restaurant, restaurantId, setRestaurant, isDemo } = useAuthContext();
+  const { restaurant, restaurantId, setRestaurant, isDemo, isDemoLocked } = useAuthContext();
   const { t, language, setLanguage } = useI18n();
-  const isDemoSpice = isDemo || isPreviewRestaurant(restaurant) || isPreviewRestaurantId(restaurantId);
-  const blockDemoSettingsChange = () => {
-    if (!isDemoSpice) return false;
-    toast.error('Settings cannot be changed in the demo Spice Restaurant.');
+  const blockIfLocked = () => {
+    if (!isDemoLocked) return false;
+    toast.error(DEMO_LOCKED_MESSAGE);
     return true;
   };
   const [name, setName] = useState(restaurant?.name ?? '');
@@ -54,15 +69,8 @@ export default function Settings() {
   const [phone, setPhone] = useState(restaurant?.phone ?? '');
   const [currency, setCurrency] = useState(restaurant?.currency ?? '₹');
   const [googleUrl, setGoogleUrl] = useState(restaurant?.googleReviewUrl ?? '');
-  const [rewards, setRewards] = useState<RewardSettings>(restaurant?.rewards ?? {
-    active: false, discountPercent: 10, discountLabel: '10% Off', dessertLabel: 'Free Dessert', dessertDescription: 'On next order',
-  });
-  const [tax, setTax] = useState(restaurant?.tax ?? {
-    cgstEnabled: false,
-    cgstPercent: 9,
-    sgstEnabled: false,
-    sgstPercent: 9,
-  });
+  const [rewards, setRewards] = useState<RewardSettings>({ ...DEFAULT_REWARDS, ...(restaurant?.rewards ?? {}) });
+  const [tax, setTax] = useState<NonNullable<Restaurant['tax']>>({ ...DEFAULT_TAX, ...(restaurant?.tax ?? {}) });
   const [saving, setSaving] = useState(false);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [deleteModal, setDeleteModal] = useState(false);
@@ -127,7 +135,7 @@ export default function Settings() {
   useEffect(() => {
     if (!restaurantId) return;
     if (isDemo || isPreviewRestaurantId(restaurantId)) {
-      setStaffStatus({ waiterActive: hasDemoWaiterPin() });
+      setStaffStatus({ waiterActive: Boolean(restaurant?.demoWaiterPinHash) || hasDemoWaiterPin() });
     } else {
       getStaffStatus(restaurantId).then(setStaffStatus).catch(() => { });
     }
@@ -141,20 +149,20 @@ export default function Settings() {
       .catch(() => {
         // Non-fatal: falls back to Firestore restaurant.aiIndexMeta snapshot
       });
-  }, [restaurantId, isDemo]);
+  }, [restaurantId, isDemo, restaurant?.demoWaiterPinHash]);
 
   useEffect(() => {
     if (restaurant) {
-      setName(restaurant.name);
-      setSlug(restaurant.slug);
+      setName(restaurant.name ?? '');
+      setSlug(restaurant.slug ?? '');
       setStreetArea(restaurant.streetArea ?? '');
       setTown(restaurant.town ?? '');
       setStateVal(restaurant.state ?? '');
-      setPhone(restaurant.phone);
-      setCurrency(restaurant.currency);
-      setGoogleUrl(restaurant.googleReviewUrl);
-      setRewards(restaurant.rewards);
-      if (restaurant.tax) setTax(restaurant.tax);
+      setPhone(restaurant.phone ?? '');
+      setCurrency(restaurant.currency ?? '₹');
+      setGoogleUrl(restaurant.googleReviewUrl ?? '');
+      setRewards({ ...DEFAULT_REWARDS, ...(restaurant.rewards ?? {}) });
+      setTax({ ...DEFAULT_TAX, ...(restaurant.tax ?? {}) });
       if (restaurant.coverImages) setCoverImages(restaurant.coverImages);
       else if (restaurant.coverImageUrl) setCoverImages([restaurant.coverImageUrl]);
       setSoundUrl(restaurant.notificationSoundUrl ?? '');
@@ -224,7 +232,7 @@ export default function Settings() {
   };
 
   async function handleSoundUpload(file: File) {
-    if (blockDemoSettingsChange()) return;
+    if (blockIfLocked()) return;
     if (!restaurantId) return;
 
     // Limit file size to 800KB to ensure it fits comfortably within storage limits
@@ -243,9 +251,7 @@ export default function Settings() {
       });
 
       setSoundUploadPct(50);
-      if (!isDemo && !isPreviewRestaurantId(restaurantId)) {
-        await updateRestaurant(restaurantId, { notificationSoundUrl: dataUrl });
-      }
+      await updateRestaurant(restaurantId, { notificationSoundUrl: dataUrl });
 
       setSoundUploadPct(80);
       setRestaurant({ ...restaurant!, notificationSoundUrl: dataUrl });
@@ -262,16 +268,14 @@ export default function Settings() {
   }
 
   async function handleRemoveSound() {
-    if (blockDemoSettingsChange()) return;
+    if (blockIfLocked()) return;
     if (!restaurantId) return;
     try {
       if (audioRef.current) {
         audioRef.current.pause();
         setIsPlayingSound(false);
       }
-      if (!isDemo && !isPreviewRestaurantId(restaurantId)) {
-        await updateRestaurant(restaurantId, { notificationSoundUrl: '' });
-      }
+      await updateRestaurant(restaurantId, { notificationSoundUrl: '' });
       setRestaurant({ ...restaurant!, notificationSoundUrl: '' });
       setSoundUrl('');
       toast.success('Notification sound removed');
@@ -281,7 +285,7 @@ export default function Settings() {
   }
 
   const handleAddDeliveryPlace = () => {
-    if (blockDemoSettingsChange()) return;
+    if (blockIfLocked()) return;
     const nameStr = newPlaceName.trim();
     const feeVal = Number(newPlaceFee);
     if (!nameStr) {
@@ -302,7 +306,7 @@ export default function Settings() {
   };
 
   async function saveInfo() {
-    if (blockDemoSettingsChange()) return;
+    if (blockIfLocked()) return;
     const cleanSlug = slug.toLowerCase().trim().replace(/[^a-z0-9-]/g, '');
     if (!cleanSlug) {
       toast.error("URL Slug cannot be empty");
@@ -367,7 +371,7 @@ export default function Settings() {
         googleReviewUrl: googleUrl,
         settings: settingsPayload
       };
-      if (!isDemo && restaurantId) {
+      if (restaurantId) {
         await updateRestaurant(restaurantId, {
           name,
           slug: cleanSlug,
@@ -383,48 +387,93 @@ export default function Settings() {
       }
       setRestaurant(updated);
       toast.success(t('settings.settingsSaved'));
+    } catch (err) {
+      console.error('Failed to save settings:', err);
+      toast.error('Failed to save settings. Please try again.');
     } finally { setSaving(false); }
   }
 
   async function saveGoogle() {
-    if (blockDemoSettingsChange()) return;
-    if (!isDemo && restaurantId) {
-      await updateRestaurant(restaurantId, { googleReviewUrl: googleUrl });
+    if (blockIfLocked()) return;
+    try {
+      if (restaurantId) {
+        await updateRestaurant(restaurantId, { googleReviewUrl: googleUrl });
+      }
+      setRestaurant({ ...restaurant!, googleReviewUrl: googleUrl });
+      toast.success(t('generic.success'));
+    } catch (err) {
+      console.error('Failed to save Google review URL:', err);
+      toast.error('Failed to save Google review URL');
     }
-    setRestaurant({ ...restaurant!, googleReviewUrl: googleUrl });
-    toast.success(t('generic.success'));
   }
 
   async function saveRewards() {
-    if (blockDemoSettingsChange()) return;
-    if (!isDemo && restaurantId) {
-      await updateRestaurant(restaurantId, { rewards });
+    if (blockIfLocked()) return;
+    try {
+      const payload: RewardSettings = {
+        ...DEFAULT_REWARDS,
+        ...(rewards ?? {}),
+        discountPercent: Number.isFinite(Number(rewards?.discountPercent)) ? Number(rewards.discountPercent) : 0,
+      };
+      if (restaurantId) {
+        await updateRestaurant(restaurantId, { rewards: payload });
+      }
+      setRewards(payload);
+      setRestaurant({ ...restaurant!, rewards: payload });
+      toast.success(t('generic.success'));
+    } catch (err: any) {
+      console.error('Failed to save rewards:', err);
+      const code = err?.code ? ` (${err.code})` : '';
+      toast.error(
+        err?.code === 'permission-denied'
+          ? 'Permission denied. Deploy latest firestore.rules and verify Demo Modify Access is ON.'
+          : `Failed to save rewards settings${code}`
+      );
     }
-    setRestaurant({ ...restaurant!, rewards });
-    toast.success(t('generic.success'));
   }
 
   async function saveTax() {
-    if (blockDemoSettingsChange()) return;
-    if (!isDemo && restaurantId) {
-      await updateRestaurant(restaurantId, { tax });
+    if (blockIfLocked()) return;
+    try {
+      const payload: NonNullable<Restaurant['tax']> = {
+        cgstEnabled: Boolean(tax?.cgstEnabled),
+        cgstPercent: Number.isFinite(Number(tax?.cgstPercent)) ? Math.max(0, Math.min(100, Number(tax.cgstPercent))) : 0,
+        sgstEnabled: Boolean(tax?.sgstEnabled),
+        sgstPercent: Number.isFinite(Number(tax?.sgstPercent)) ? Math.max(0, Math.min(100, Number(tax.sgstPercent))) : 0,
+      };
+      if (restaurantId) {
+        await updateRestaurant(restaurantId, { tax: payload });
+      }
+      setTax(payload);
+      setRestaurant({ ...restaurant!, tax: payload });
+      toast.success(t('generic.success'));
+    } catch (err: any) {
+      console.error('Failed to save tax settings:', err);
+      const code = err?.code ? ` (${err.code})` : '';
+      toast.error(
+        err?.code === 'permission-denied'
+          ? 'Permission denied. Deploy latest firestore.rules and verify Demo Modify Access is ON.'
+          : `Failed to save tax settings${code}`
+      );
     }
-    setRestaurant({ ...restaurant!, tax });
-    toast.success(t('generic.success'));
   }
 
   async function saveAiSettings() {
-    if (blockDemoSettingsChange()) return;
+    if (blockIfLocked()) return;
     if (!restaurant) return;
     setAiSaving(true);
     try {
+      const cleanZones = deliveryZonesStr
+        .split(',')
+        .map(z => z.trim())
+        .filter(Boolean);
       const nextSettings: NonNullable<Restaurant['settings']> = {
         ordering: restaurant.settings?.ordering ?? { qr: qrEnabled, delivery: deliveryEnabled },
         fees: restaurant.settings?.fees ?? { platformFee: Number(platformFee), deliveryFee: Number(deliveryFee) },
         delivery: restaurant.settings?.delivery ?? {
           radius: Number(deliveryRadius),
           minimumOrder: Number(minimumOrder),
-          zones: [],
+          zones: cleanZones,
           estimatedDeliveryTime: estimatedDeliveryTime.trim(),
           places: deliveryPlaces,
         },
@@ -432,7 +481,7 @@ export default function Settings() {
         ai: { autoOrder: aiAutoOrder },
       };
 
-      if (!isDemo && restaurantId && !isPreviewRestaurantId(restaurantId)) {
+      if (restaurantId) {
         await updateRestaurant(restaurantId, { settings: nextSettings });
       }
       setRestaurant({ ...restaurant, settings: nextSettings });
@@ -446,7 +495,7 @@ export default function Settings() {
   }
 
   async function handleIndexMenuForAi() {
-    if (blockDemoSettingsChange()) return;
+    if (blockIfLocked()) return;
     if (!restaurantId) return;
 
     setAiIndexing(true);
@@ -478,7 +527,7 @@ export default function Settings() {
   }
 
   async function handleLogoUpload(file: File) {
-    if (blockDemoSettingsChange()) return;
+    if (blockIfLocked()) return;
     if (!restaurantId) return;
     setUploadPct(0);
     try {
@@ -491,6 +540,7 @@ export default function Settings() {
           reader.readAsDataURL(file);
         });
         setUploadPct(100);
+        await updateRestaurant(restaurantId, { logoUrl: url });
       } else {
         url = await uploadToCloudinary(file, 'logos', setUploadPct);
         await updateRestaurant(restaurantId, { logoUrl: url });
@@ -508,7 +558,7 @@ export default function Settings() {
   }
 
   async function handleCoverImagesUpload(files: FileList) {
-    if (blockDemoSettingsChange()) return;
+    if (blockIfLocked()) return;
     if (!restaurantId) return;
     setCoverUploadPct(0);
     try {
@@ -531,9 +581,7 @@ export default function Settings() {
         }
       }
       const newImages = [...coverImages, ...uploadedUrls];
-      if (!isDemo && !isPreviewRestaurantId(restaurantId)) {
-        await updateRestaurant(restaurantId, { coverImages: newImages, coverImageUrl: newImages[0] });
-      }
+      await updateRestaurant(restaurantId, { coverImages: newImages, coverImageUrl: newImages[0] });
       setRestaurant({ ...restaurant!, coverImages: newImages, coverImageUrl: newImages[0] });
       setCoverImages(newImages);
       toast.success(t('generic.success'));
@@ -548,13 +596,11 @@ export default function Settings() {
   }
 
   async function removeCoverImage(index: number) {
-    if (blockDemoSettingsChange()) return;
+    if (blockIfLocked()) return;
     if (!restaurantId) return;
     const newImages = [...coverImages];
     newImages.splice(index, 1);
-    if (!isDemo && !isPreviewRestaurantId(restaurantId)) {
-      await updateRestaurant(restaurantId, { coverImages: newImages, coverImageUrl: newImages[0] || '' });
-    }
+    await updateRestaurant(restaurantId, { coverImages: newImages, coverImageUrl: newImages[0] || '' });
     setRestaurant({ ...restaurant!, coverImages: newImages, coverImageUrl: newImages[0] || '' });
     setCoverImages(newImages);
     toast.success('Photo removed');
@@ -566,14 +612,7 @@ export default function Settings() {
   }
 
   async function handleDeleteAllItems() {
-    if (blockDemoSettingsChange()) return;
-    if (isDemo || isPreviewRestaurantId(restaurantId)) {
-      previewStore.deleteAllMenuItems();
-      toast.success('All items deleted (Preview)');
-      setDeleteItemsModal(false);
-      setDeleteItemsConfirm('');
-      return;
-    }
+    if (blockIfLocked()) return;
     if (!restaurantId) return;
     setDeletingItems(true);
     try {
@@ -589,7 +628,7 @@ export default function Settings() {
   }
 
   async function handleDeleteAccount() {
-    if (blockDemoSettingsChange()) return;
+    if (blockIfLocked()) return;
     if (deleteConfirm !== 'DELETE') return;
     toast.error('Account deletion is currently disabled. Please contact support.');
     setDeleteModal(false);
@@ -612,6 +651,14 @@ export default function Settings() {
     <div className="bg-[#F8FAFC] dark:bg-premium-bg min-h-screen text-slate-900 dark:text-premium-text transition-colors duration-200">
       <AdminHeader title={t('header.title.settings')} />
       <div className="w-full p-3 sm:p-5 lg:p-6 space-y-5">
+        {isDemoLocked && (
+          <div className="bg-rose-500/10 border border-rose-500/25 rounded-2xl px-4 py-3 flex items-center gap-3 text-sm text-rose-800 dark:text-rose-200">
+            <Lock className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <span className="font-semibold">
+              Settings are locked. Super Admin has turned OFF Modify Access for the demo restaurant.
+            </span>
+          </div>
+        )}
         {/* Horizontal Full-Width Section Tabs */}
         <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-1.5 shadow-sm dark:shadow-premium">
           <nav
@@ -639,6 +686,7 @@ export default function Settings() {
           </nav>
         </div>
 
+        <fieldset disabled={isDemoLocked} className="space-y-5 border-0 p-0 m-0 min-w-0 disabled:opacity-75">
         {/* TAB 1: GENERAL & ORDERING */}
         {activeTab === 'general' && (
           <div className="space-y-5">
@@ -799,7 +847,6 @@ export default function Settings() {
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    if (blockDemoSettingsChange()) return;
                                     setDeliveryPlaces(prev => prev.filter((_, i) => i !== idx));
                                   }}
                                   className="text-[#ef4444] hover:text-red-400 text-xs font-bold px-2 py-1 border border-transparent hover:border-[#ef4444]/30 rounded transition shrink-0"
@@ -870,7 +917,6 @@ export default function Settings() {
                       <button
                         key={lang.code}
                         onClick={() => {
-                          if (blockDemoSettingsChange()) return;
                           setLanguage(lang.code as 'en' | 'te' | 'hi');
                         }}
                         className={`p-3 rounded-lg border text-left transition-all duration-200 flex flex-col gap-1 ${isSelected
@@ -934,7 +980,7 @@ export default function Settings() {
                         <Loader2 className="w-4 h-4 animate-spin" /> Uploading {uploadPct}%
                       </div>
                     ) : (
-                      <button onClick={() => { if (blockDemoSettingsChange()) return; fileRef.current?.click(); }} className="text-sm font-semibold text-[#3b82f6] hover:underline">
+                      <button onClick={() => fileRef.current?.click()} className="text-sm font-semibold text-[#3b82f6] hover:underline">
                         {t('settings.uploadLogo')}
                       </button>
                     )}
@@ -992,7 +1038,7 @@ export default function Settings() {
                   ) : (
                     <div
                       className="border border-dashed border-slate-300 dark:border-[#2a2a2a] hover:border-premium-primary rounded-xl p-5 text-center cursor-pointer transition-colors"
-                      onClick={() => { if (blockDemoSettingsChange()) return; soundFileRef.current?.click(); }}
+                      onClick={() => soundFileRef.current?.click()}
                     >
                       <Volume2 className="w-7 h-7 text-slate-400 dark:text-[#52525b] mx-auto mb-1.5" />
                       <span className="text-sm font-bold text-slate-900 dark:text-white block">Upload Notification Sound</span>
@@ -1044,7 +1090,7 @@ export default function Settings() {
                 ))}
 
                 <button
-                  onClick={() => { if (blockDemoSettingsChange()) return; coverFilesRef.current?.click(); }}
+                  onClick={() => coverFilesRef.current?.click()}
                   className="aspect-[4/3] rounded-xl border-2 border-dashed border-slate-300 dark:border-[#2a2a2a] hover:border-premium-primary flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-[#52525b] hover:text-premium-primary transition-colors"
                 >
                   {coverUploadPct !== null ? (
@@ -1110,8 +1156,8 @@ export default function Settings() {
                           />
                         </div>
                         <div className="mt-5 text-right font-bold shrink-0">
-                          <p className="text-slate-500 dark:text-[#a1a1aa] text-[10px]">on ₹100</p>
-                          <p className="text-premium-success font-bold text-sm">₹{tax.cgstPercent}</p>
+                          <p className="text-slate-500 dark:text-[#a1a1aa] text-[10px]">on {currency}100</p>
+                          <p className="text-premium-success font-bold text-sm">{currency}{tax.cgstPercent}</p>
                         </div>
                       </div>
                     )}
@@ -1141,8 +1187,8 @@ export default function Settings() {
                           />
                         </div>
                         <div className="mt-5 text-right font-bold shrink-0">
-                          <p className="text-slate-500 dark:text-[#a1a1aa] text-[10px]">on ₹100</p>
-                          <p className="text-premium-success font-bold text-sm">₹{tax.sgstPercent}</p>
+                          <p className="text-slate-500 dark:text-[#a1a1aa] text-[10px]">on {currency}100</p>
+                          <p className="text-premium-success font-bold text-sm">{currency}{tax.sgstPercent}</p>
                         </div>
                       </div>
                     )}
@@ -1152,26 +1198,26 @@ export default function Settings() {
                 {/* Live preview */}
                 {(tax.cgstEnabled || tax.sgstEnabled) && (
                   <div className="bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-[#2a2a2a] rounded-xl p-4 shadow-sm">
-                    <p className="text-slate-500 dark:text-[#52525b] text-xs mb-3 font-semibold uppercase tracking-wider">Preview on ₹1,000 order</p>
+                    <p className="text-slate-500 dark:text-[#52525b] text-xs mb-3 font-semibold uppercase tracking-wider">Preview on {currency}1,000 order</p>
                     <div className="space-y-1.5 text-sm">
                       <div className="flex justify-between text-slate-700 dark:text-[#a1a1aa]">
-                        <span>Subtotal</span><span>₹1,000.00</span>
+                        <span>Subtotal</span><span>{currency}1,000.00</span>
                       </div>
                       {tax.cgstEnabled && (
                         <div className="flex justify-between text-slate-700 dark:text-[#a1a1aa]">
                           <span>CGST ({tax.cgstPercent}%)</span>
-                          <span>₹{(1000 * tax.cgstPercent / 100).toFixed(2)}</span>
+                          <span>{currency}{(1000 * tax.cgstPercent / 100).toFixed(2)}</span>
                         </div>
                       )}
                       {tax.sgstEnabled && (
                         <div className="flex justify-between text-slate-700 dark:text-[#a1a1aa]">
                           <span>SGST ({tax.sgstPercent}%)</span>
-                          <span>₹{(1000 * tax.sgstPercent / 100).toFixed(2)}</span>
+                          <span>{currency}{(1000 * tax.sgstPercent / 100).toFixed(2)}</span>
                         </div>
                       )}
                       <div className="flex justify-between text-slate-900 dark:text-white font-bold border-t border-slate-200 dark:border-[#2a2a2a] pt-2 mt-1">
                         <span>Grand Total</span>
-                        <span>₹{(1000 + (tax.cgstEnabled ? 1000 * tax.cgstPercent / 100 : 0) + (tax.sgstEnabled ? 1000 * tax.sgstPercent / 100 : 0)).toFixed(2)}</span>
+                        <span>{currency}{(1000 + (tax.cgstEnabled ? 1000 * tax.cgstPercent / 100 : 0) + (tax.sgstEnabled ? 1000 * tax.sgstPercent / 100 : 0)).toFixed(2)}</span>
                       </div>
                     </div>
                   </div>
@@ -1413,7 +1459,7 @@ export default function Settings() {
                         {!isEditing && (
                           <button
                             onClick={() => {
-                              if (blockDemoSettingsChange()) return;
+                              if (blockIfLocked()) return;
                               setStaffSetupRole(role);
                               setStaffPin('');
                               setStaffPinConfirm('');
@@ -1460,16 +1506,20 @@ export default function Settings() {
                           <div className="flex gap-2">
                             <button
                               onClick={async () => {
-                                if (blockDemoSettingsChange()) return;
+                                if (blockIfLocked()) return;
                                 if (staffPin.length < 4) { toast.error('PIN must be at least 4 digits'); return; }
                                 if (staffPin !== staffPinConfirm) { toast.error('PINs do not match'); return; }
                                 if (!restaurantId) return;
                                 setStaffSaving(true);
                                 try {
                                   if (isDemo || isPreviewRestaurantId(restaurantId)) {
-                                    await saveDemoWaiterPin(staffPin);
+                                    const pinHash = await saveDemoWaiterPin(staffPin);
+                                    await updateRestaurant(restaurantId, { demoWaiterPinHash: pinHash });
+                                    if (restaurant) {
+                                      setRestaurant({ ...restaurant, demoWaiterPinHash: pinHash });
+                                    }
                                     setStaffStatus({ waiterActive: true });
-                                    toast.success(`${label} ${isActive ? 'PIN updated' : 'account created'} (demo mode)!`);
+                                    toast.success(`${label} ${isActive ? 'PIN updated' : 'account created'}!`);
                                     setStaffSetupRole(null);
                                     setStaffPin('');
                                     setStaffPinConfirm('');
@@ -1569,12 +1619,13 @@ export default function Settings() {
                 <p className="text-slate-500 dark:text-[#52525b] text-xs font-semibold">Permanently delete menu items or your entire restaurant account. This action cannot be undone.</p>
               </div>
               <div className="flex flex-wrap gap-3 select-none shrink-0">
-                <Button variant="danger" onClick={() => { if (blockDemoSettingsChange()) return; setDeleteItemsModal(true); }}>Delete All Menu Items</Button>
-                <Button variant="danger" onClick={() => { if (blockDemoSettingsChange()) return; setDeleteModal(true); }}>Delete Account</Button>
+                <Button variant="danger" disabled={isDemoLocked} onClick={() => { if (blockIfLocked()) return; setDeleteItemsModal(true); }}>Delete All Menu Items</Button>
+                <Button variant="danger" disabled={isDemoLocked} onClick={() => { if (blockIfLocked()) return; setDeleteModal(true); }}>Delete Account</Button>
               </div>
             </section>
           </div>
         )}
+        </fieldset>
       </div>
 
       <Modal open={deleteItemsModal} onClose={() => setDeleteItemsModal(false)} title="Delete All Menu Items">

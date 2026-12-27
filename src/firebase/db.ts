@@ -86,7 +86,7 @@ export async function getRestaurantByOwnerId(uid: string): Promise<Restaurant | 
 }
 
 export async function updateRestaurant(id: string, data: Partial<Restaurant>): Promise<void> {
-  await updateDoc(doc(db, 'restaurants', id), data as DocumentData);
+  await setDoc(doc(db, 'restaurants', id), data as DocumentData, { merge: true });
 }
 
 export async function addCategory(restaurantId: string, data: Omit<Category, 'id'>): Promise<string> {
