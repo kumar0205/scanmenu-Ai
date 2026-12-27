@@ -50,7 +50,7 @@ function MaskedRoleIcon({ src, label, active }: { src: string; label: string; ac
       aria-label={label}
       className="w-5 h-5 inline-block shrink-0 transition-colors duration-200"
       style={{
-        backgroundColor: active ? '#C4B5FD' : '#94A3B8',
+        backgroundColor: active ? '#7C3AED' : '#64748B',
         WebkitMaskImage: `url(${src})`,
         maskImage: `url(${src})`,
         WebkitMaskSize: 'contain',
@@ -261,16 +261,16 @@ export default function Login() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="scanmenu-admin min-h-screen bg-[#0B0F19] text-[#F8FAFC] grid lg:grid-cols-12 relative overflow-x-clip selection:bg-[#7C3AED]/30 selection:text-white">
+      <div className="scanmenu-admin min-h-screen bg-[#FAFAF8] text-[#161513] grid lg:grid-cols-12 relative overflow-x-clip selection:bg-[#7C3AED]/15 selection:text-[#4C1D95]">
         {/* Left Brand & Live Preview Panel (Desktop) */}
-        <aside className="hidden lg:flex lg:col-span-5 xl:col-span-5 relative flex-col justify-between bg-[#0F1523] border-r border-[#1E293B] p-10 xl:p-12 overflow-hidden">
+        <aside className="hidden lg:flex lg:col-span-5 xl:col-span-5 relative flex-col justify-between bg-[#F4F2EC] border-r border-[#E6E2D8] p-10 xl:p-12 overflow-hidden">
           {/* Subtle architectural grid */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-[0.16]"
+            className="pointer-events-none absolute inset-0 opacity-[0.45]"
             style={{
               backgroundImage:
-                'linear-gradient(to right, #334155 1px, transparent 1px), linear-gradient(to bottom, #334155 1px, transparent 1px)',
+                'linear-gradient(to right, #D6D2C7 1px, transparent 1px), linear-gradient(to bottom, #D6D2C7 1px, transparent 1px)',
               backgroundSize: '56px 56px',
               maskImage: 'radial-gradient(ellipse 85% 75% at 25% 35%, #000 10%, transparent 100%)',
               WebkitMaskImage:
@@ -281,11 +281,11 @@ export default function Login() {
           {/* Ambient drifting glow */}
           <div
             aria-hidden="true"
-            className="sm-aura-drift pointer-events-none absolute -top-24 -left-24 w-[380px] h-[380px] rounded-full bg-[#7C3AED]/20 blur-3xl"
+            className="sm-aura-drift pointer-events-none absolute -top-24 -left-24 w-[380px] h-[380px] rounded-full bg-[#7C3AED]/[0.09] blur-3xl"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-28 right-0 w-[300px] h-[300px] rounded-full bg-[#3B82F6]/12 blur-3xl"
+            className="pointer-events-none absolute -bottom-28 right-0 w-[300px] h-[300px] rounded-full bg-[#3B82F6]/[0.07] blur-3xl"
           />
 
           <div className="relative z-10">
@@ -293,8 +293,8 @@ export default function Login() {
               to="/"
               className="inline-flex items-center gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] rounded-xl"
             >
-              <ScanMenuLogo className="w-9 h-9 rounded-lg shadow-lg transition-transform duration-300 ease-out group-hover:scale-[1.07] group-hover:-rotate-3" />
-              <span className="font-heading text-xl font-bold tracking-tight text-[#F8FAFC]">
+              <ScanMenuLogo className="w-9 h-9 rounded-lg shadow-md transition-transform duration-300 ease-out group-hover:scale-[1.07] group-hover:-rotate-3" />
+              <span className="font-heading text-xl font-bold tracking-tight text-[#161513]">
                 ScanMenu
               </span>
             </Link>
@@ -307,19 +307,19 @@ export default function Login() {
             className="relative z-10 max-w-md space-y-8 my-8"
           >
             <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#1E293B]/80 border border-[#334155] px-3 py-1">
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/90 border border-[#E6E2D8] px-3 py-1 shadow-sm">
                 <span className="relative flex h-2 w-2" aria-hidden="true">
-                  <span className="sm-pulse-ring absolute inset-0 rounded-full bg-[#34D399] text-[#34D399]" />
-                  <span className="relative h-2 w-2 rounded-full bg-[#34D399]" />
+                  <span className="sm-pulse-ring absolute inset-0 rounded-full bg-[#10B981] text-[#10B981]" />
+                  <span className="relative h-2 w-2 rounded-full bg-[#10B981]" />
                 </span>
-                <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#CBD5E1]">
+                <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#475569]">
                   Restaurant Operations
                 </span>
               </div>
-              <h1 className="font-heading text-3xl xl:text-[38px] font-bold tracking-tight leading-[1.1] text-[#F8FAFC]">
+              <h1 className="font-heading text-3xl xl:text-[38px] font-bold tracking-tight leading-[1.1] text-[#161513]">
                 One calm workspace for menus, tables, and live orders.
               </h1>
-              <p className="text-[14.5px] leading-relaxed text-[#94A3B8]">
+              <p className="text-[14.5px] leading-relaxed text-[#57524B]">
                 Sign in as a restaurant owner to manage your venue, or enter your waiter PIN to handle floor orders immediately.
               </p>
             </div>
@@ -329,32 +329,32 @@ export default function Login() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.65, delay: 0.14, ease: EASE_OUT_EXPO }}
-              className="rounded-2xl bg-[#111827]/90 border border-[#273449] p-4 space-y-3 shadow-[0_24px_48px_-24px_rgba(0,0,0,0.6)]"
+              className="rounded-2xl bg-white border border-[#E6E2D8] p-4 space-y-3 shadow-[0_20px_48px_-24px_rgba(22,21,19,0.12)]"
             >
-              <div className="flex items-center justify-between border-b border-[#1E293B] pb-2.5">
+              <div className="flex items-center justify-between border-b border-[#EFECE5] pb-2.5">
                 <div className="flex items-center gap-2">
-                  <UtensilsCrossed className="w-3.5 h-3.5 text-[#A78BFA]" />
-                  <span className="text-xs font-bold text-[#F8FAFC]">Spice Restaurant</span>
+                  <UtensilsCrossed className="w-3.5 h-3.5 text-[#7C3AED]" />
+                  <span className="text-xs font-bold text-[#161513]">Spice Restaurant</span>
                 </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#34D399] bg-[#10B981]/10 border border-[#10B981]/25 px-2 py-0.5 rounded-full">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#059669] bg-[#10B981]/10 border border-[#10B981]/25 px-2 py-0.5 rounded-full">
                   Live Queue
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-3 rounded-xl bg-[#0B0F19] border border-[#1E293B] px-3 py-2.5">
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-[#FAFAF8] border border-[#E6E2D8] px-3 py-2.5">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-7 h-7 rounded-lg bg-[#7C3AED]/20 border border-[#7C3AED]/30 flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#C4B5FD]" />
+                  <span className="w-7 h-7 rounded-lg bg-[#7C3AED]/10 border border-[#7C3AED]/20 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#7C3AED]" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#F8FAFC] truncate">
+                    <p className="text-xs font-bold text-[#161513] truncate">
                       Order #04 · Table 02
                     </p>
-                    <p className="text-[10.5px] text-[#94A3B8] truncate">
+                    <p className="text-[10.5px] text-[#64748B] truncate">
                       Paneer Tikka, 2× Garlic Naan
                     </p>
                   </div>
                 </div>
-                <span className="text-xs font-bold text-[#F8FAFC] tabular-nums shrink-0">
+                <span className="text-xs font-bold text-[#161513] tabular-nums shrink-0">
                   ₹370
                 </span>
               </div>
@@ -370,8 +370,8 @@ export default function Login() {
                     key={t.label}
                     className={`rounded-lg py-1.5 text-center text-[10px] font-bold border ${
                       t.active
-                        ? 'bg-[#7C3AED]/15 border-[#7C3AED]/45 text-[#C4B5FD]'
-                        : 'bg-[#0B0F19] border-[#1E293B] text-[#64748B]'
+                        ? 'bg-[#7C3AED]/10 border-[#7C3AED]/35 text-[#6D28D9]'
+                        : 'bg-[#FAFAF8] border-[#E6E2D8] text-[#64748B]'
                     }`}
                   >
                     {t.label}
@@ -389,23 +389,23 @@ export default function Login() {
                   transition={{ duration: 0.45, delay: 0.2 + idx * 0.06, ease: EASE_OUT_EXPO }}
                   className="group flex items-start gap-3.5"
                 >
-                  <div className="w-9 h-9 rounded-lg bg-[#161E31] border border-[#273449] group-hover:border-[#7C3AED]/60 flex items-center justify-center shrink-0 mt-0.5 transition-colors duration-200">
-                    <Icon className="w-4 h-4 text-[#A78BFA]" />
+                  <div className="w-9 h-9 rounded-lg bg-white border border-[#E6E2D8] group-hover:border-[#7C3AED]/45 shadow-sm flex items-center justify-center shrink-0 mt-0.5 transition-colors duration-200">
+                    <Icon className="w-4 h-4 text-[#7C3AED]" />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-[#F8FAFC]">{title}</p>
-                    <p className="text-xs text-[#94A3B8] leading-relaxed mt-0.5">{desc}</p>
+                    <p className="text-sm font-semibold text-[#161513]">{title}</p>
+                    <p className="text-xs text-[#57524B] leading-relaxed mt-0.5">{desc}</p>
                   </div>
                 </motion.div>
               ))}
             </div>
           </motion.div>
 
-          <div className="relative z-10 flex items-center justify-between pt-6 border-t border-[#1E293B]">
+          <div className="relative z-10 flex items-center justify-between pt-6 border-t border-[#E6E2D8]">
             <span className="text-xs text-[#64748B]">Want to explore first?</span>
             <Link
               to="/admin/dashboard"
-              className="group inline-flex items-center gap-1.5 text-xs font-bold text-[#C4B5FD] hover:text-white transition-colors"
+              className="group inline-flex items-center gap-1.5 text-xs font-bold text-[#7C3AED] hover:text-[#5B21B6] transition-colors"
             >
               <span>View Live Demo</span>
               <ArrowRight className="w-3.5 h-3.5 sm-arrow" />
@@ -414,18 +414,18 @@ export default function Login() {
         </aside>
 
         {/* Right Sign-In Column */}
-        <main className="lg:col-span-7 xl:col-span-7 relative flex flex-col min-h-screen px-5 py-6 sm:px-8 sm:py-8 overflow-hidden">
+        <main className="lg:col-span-7 xl:col-span-7 relative flex flex-col min-h-screen px-5 py-6 sm:px-8 sm:py-8 overflow-hidden bg-[#FAFAF8]">
           {/* Subtle ambient radial light behind form */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full bg-[#7C3AED]/[0.09] blur-3xl"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full bg-[#7C3AED]/[0.06] blur-3xl"
           />
 
           {/* Top Utility Bar */}
           <div className="relative z-10 flex items-center justify-between">
             <Link
               to="/"
-              className="sm-btn-secondary inline-flex items-center gap-1.5 text-xs font-semibold text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#1E293B]/60 border border-transparent hover:border-[#334155] rounded-lg transition-colors px-3 py-2 -ml-3"
+              className="sm-btn-secondary inline-flex items-center gap-1.5 text-xs font-semibold text-[#57524B] hover:text-[#161513] hover:bg-white border border-transparent hover:border-[#E6E2D8] rounded-lg transition-colors px-3 py-2 -ml-3"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Back to home
@@ -433,7 +433,7 @@ export default function Login() {
 
             <Link
               to="/admin/dashboard"
-              className="group lg:hidden inline-flex items-center gap-1 text-xs font-bold text-[#C4B5FD] hover:text-white transition-colors"
+              className="group lg:hidden inline-flex items-center gap-1 text-xs font-bold text-[#7C3AED] hover:text-[#5B21B6] transition-colors"
             >
               <span>Live Demo</span>
               <ArrowRight className="w-3.5 h-3.5 sm-arrow" />
@@ -450,17 +450,17 @@ export default function Login() {
             >
               {/* Mobile Brand Header */}
               <div className="flex items-center gap-2.5 mb-8 lg:hidden">
-                <ScanMenuLogo className="w-9 h-9 rounded-lg" />
-                <span className="font-heading text-xl font-bold tracking-tight text-[#F8FAFC]">
+                <ScanMenuLogo className="w-9 h-9 rounded-lg shadow-sm" />
+                <span className="font-heading text-xl font-bold tracking-tight text-[#161513]">
                   ScanMenu
                 </span>
               </div>
 
               <div className="mb-7">
-                <h2 className="font-heading text-[28px] sm:text-3xl font-bold tracking-tight text-[#F8FAFC]">
+                <h2 className="font-heading text-[28px] sm:text-3xl font-bold tracking-tight text-[#161513]">
                   Sign in to ScanMenu
                 </h2>
-                <p className="text-sm text-[#94A3B8] mt-1.5">
+                <p className="text-sm text-[#57524B] mt-1.5">
                   {activeRole.subtitle}
                 </p>
               </div>
@@ -469,7 +469,7 @@ export default function Login() {
               <div
                 role="tablist"
                 aria-label="Sign in role"
-                className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-[#111827] border border-[#1E293B] mb-5"
+                className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-[#EFECE5] border border-[#E6E2D8] mb-5"
               >
                 {ROLES.map((item) => {
                   const isActive = role === item.id;
@@ -481,17 +481,17 @@ export default function Login() {
                       id={`role-tab-${item.id}`}
                       aria-selected={isActive}
                       onClick={() => handleTabChange(item.id)}
-                      className={`relative flex items-center justify-center gap-2.5 h-11 rounded-xl text-sm font-semibold transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]/60 active:scale-[0.98] ${
+                      className={`relative flex items-center justify-center gap-2.5 h-11 rounded-xl text-sm font-semibold transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]/40 active:scale-[0.98] ${
                         isActive
-                          ? 'text-[#F8FAFC]'
-                          : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                          ? 'text-[#161513]'
+                          : 'text-[#64748B] hover:text-[#161513]'
                       }`}
                     >
                       {isActive && (
                         <motion.span
                           layoutId="login-role-indicator"
                           transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
-                          className="absolute inset-0 rounded-xl bg-[#1E293B] border border-[#334155] shadow-sm"
+                          className="absolute inset-0 rounded-xl bg-white border border-[#E2DED3] shadow-sm"
                         />
                       )}
                       <span className="relative z-10 flex items-center gap-2.5">
@@ -505,8 +505,8 @@ export default function Login() {
 
               {/* Form Container with subtle cursor spotlight */}
               <SpotlightCard
-                spotlightColor="rgba(124, 58, 237, 0.14)"
-                className="bg-[#111827]/95 border border-[#243044] rounded-3xl p-6 sm:p-8 shadow-[0_28px_64px_-24px_rgba(0,0,0,0.68)]"
+                spotlightColor="rgba(124, 58, 237, 0.08)"
+                className="bg-white border border-[#E6E2D8] rounded-3xl p-6 sm:p-8 shadow-[0_24px_56px_-24px_rgba(22,21,19,0.14)]"
               >
                 <AnimatePresence mode="wait" initial={false}>
                   {role === 'owner' ? (
@@ -524,7 +524,7 @@ export default function Login() {
                         <div
                           key={ownerErrorKey}
                           role="alert"
-                          className="sm-shake rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/30 px-3.5 py-2.5 text-xs font-medium text-[#FCA5A5]"
+                          className="sm-shake rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 text-xs font-medium text-[#B91C1C]"
                         >
                           {ownerError}
                         </div>
@@ -533,7 +533,7 @@ export default function Login() {
                       <div className="flex flex-col gap-1.5">
                         <label
                           htmlFor="owner-email"
-                          className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider"
+                          className="text-xs font-semibold text-[#475569] uppercase tracking-wider"
                         >
                           Email or Username
                         </label>
@@ -550,7 +550,7 @@ export default function Login() {
                           autoCapitalize="none"
                           autoCorrect="off"
                           required
-                          className="w-full h-[46px] bg-[#0B0F19] border border-[#2C3A50] rounded-xl px-4 text-sm font-medium text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:ring-4 focus:ring-[#7C3AED]/20 focus:border-[#8B5CF6] transition-all duration-200"
+                          className="w-full h-[46px] bg-[#FAFAF8] border border-[#D8D3C8] rounded-xl px-4 text-sm font-medium text-[#161513] placeholder-[#94A3B8] focus:outline-none focus:bg-white focus:ring-4 focus:ring-[#7C3AED]/15 focus:border-[#7C3AED] transition-all duration-200"
                         />
                       </div>
 
@@ -558,7 +558,7 @@ export default function Login() {
                         <div className="flex items-center justify-between">
                           <label
                             htmlFor="owner-password"
-                            className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider"
+                            className="text-xs font-semibold text-[#475569] uppercase tracking-wider"
                           >
                             Password
                           </label>
@@ -566,7 +566,7 @@ export default function Login() {
                             type="button"
                             onClick={handleResetPassword}
                             disabled={resetting}
-                            className="text-xs font-semibold text-[#A78BFA] hover:text-[#C4B5FD] disabled:opacity-50 transition-colors"
+                            className="text-xs font-semibold text-[#7C3AED] hover:text-[#5B21B6] disabled:opacity-50 transition-colors"
                           >
                             {resetting ? 'Sending...' : 'Forgot password?'}
                           </button>
@@ -583,13 +583,13 @@ export default function Login() {
                             }}
                             autoComplete="current-password"
                             required
-                            className="w-full h-[46px] bg-[#0B0F19] border border-[#2C3A50] rounded-xl pl-4 pr-11 text-sm font-medium text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:ring-4 focus:ring-[#7C3AED]/20 focus:border-[#8B5CF6] transition-all duration-200"
+                            className="w-full h-[46px] bg-[#FAFAF8] border border-[#D8D3C8] rounded-xl pl-4 pr-11 text-sm font-medium text-[#161513] placeholder-[#94A3B8] focus:outline-none focus:bg-white focus:ring-4 focus:ring-[#7C3AED]/15 focus:border-[#7C3AED] transition-all duration-200"
                           />
                           <button
                             type="button"
                             onClick={() => setShowPassword((v) => !v)}
                             aria-label={showPassword ? 'Hide password' : 'Show password'}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-[#64748B] hover:text-[#F8FAFC] hover:bg-[#1E293B] transition-colors"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-[#64748B] hover:text-[#161513] hover:bg-[#EFECE5] transition-colors"
                           >
                             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           </button>
@@ -599,7 +599,7 @@ export default function Login() {
                       <button
                         type="submit"
                         disabled={ownerLoading}
-                        className="sm-btn-primary mt-2 w-full h-12 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-60 disabled:cursor-not-allowed text-[#FAFAF8] text-sm font-bold inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_rgba(124,58,237,0.52)]"
+                        className="sm-btn-primary mt-2 w-full h-12 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_rgba(124,58,237,0.45)]"
                       >
                         {ownerLoading ? (
                           <span className="inline-flex items-center gap-2">
@@ -629,7 +629,7 @@ export default function Login() {
                         <div
                           key={staffErrorKey}
                           role="alert"
-                          className="sm-shake rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/30 px-3.5 py-2.5 text-xs font-medium text-[#FCA5A5]"
+                          className="sm-shake rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 text-xs font-medium text-[#B91C1C]"
                         >
                           {staffError}
                         </div>
@@ -638,7 +638,7 @@ export default function Login() {
                       <div className="flex flex-col gap-1.5">
                         <label
                           htmlFor="waiter-restaurant-code"
-                          className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider"
+                          className="text-xs font-semibold text-[#475569] uppercase tracking-wider"
                         >
                           Restaurant Code
                         </label>
@@ -654,7 +654,7 @@ export default function Login() {
                           autoCapitalize="none"
                           autoCorrect="off"
                           required
-                          className="w-full h-[46px] bg-[#0B0F19] border border-[#2C3A50] rounded-xl px-4 text-sm font-medium text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:ring-4 focus:ring-[#7C3AED]/20 focus:border-[#8B5CF6] transition-all duration-200"
+                          className="w-full h-[46px] bg-[#FAFAF8] border border-[#D8D3C8] rounded-xl px-4 text-sm font-medium text-[#161513] placeholder-[#94A3B8] focus:outline-none focus:bg-white focus:ring-4 focus:ring-[#7C3AED]/15 focus:border-[#7C3AED] transition-all duration-200"
                         />
                       </div>
 
@@ -662,7 +662,7 @@ export default function Login() {
                         <div className="flex items-center justify-between">
                           <label
                             htmlFor="waiter-pin"
-                            className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider"
+                            className="text-xs font-semibold text-[#475569] uppercase tracking-wider"
                           >
                             Waiter PIN
                           </label>
@@ -684,13 +684,13 @@ export default function Login() {
                               if (staffError) setStaffError(null);
                             }}
                             required
-                            className="w-full h-[46px] bg-[#0B0F19] border border-[#2C3A50] rounded-xl pl-4 pr-11 text-sm font-semibold tracking-widest text-[#F8FAFC] placeholder-[#64748B] placeholder:tracking-normal focus:outline-none focus:ring-4 focus:ring-[#7C3AED]/20 focus:border-[#8B5CF6] transition-all duration-200"
+                            className="w-full h-[46px] bg-[#FAFAF8] border border-[#D8D3C8] rounded-xl pl-4 pr-11 text-sm font-semibold tracking-widest text-[#161513] placeholder-[#94A3B8] placeholder:tracking-normal focus:outline-none focus:bg-white focus:ring-4 focus:ring-[#7C3AED]/15 focus:border-[#7C3AED] transition-all duration-200"
                           />
                           <button
                             type="button"
                             onClick={() => setShowPin((v) => !v)}
                             aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-[#64748B] hover:text-[#F8FAFC] hover:bg-[#1E293B] transition-colors"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-[#64748B] hover:text-[#161513] hover:bg-[#EFECE5] transition-colors"
                           >
                             {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           </button>
@@ -700,7 +700,7 @@ export default function Login() {
                       <button
                         type="submit"
                         disabled={staffLoading}
-                        className="sm-btn-primary mt-2 w-full h-12 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-60 disabled:cursor-not-allowed text-[#FAFAF8] text-sm font-bold inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_rgba(124,58,237,0.52)]"
+                        className="sm-btn-primary mt-2 w-full h-12 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_-10px_rgba(124,58,237,0.45)]"
                       >
                         {staffLoading ? (
                           <span className="inline-flex items-center gap-2">
@@ -728,7 +728,7 @@ export default function Login() {
                 <span>Just looking around?</span>
                 <Link
                   to="/admin/dashboard"
-                  className="group sm-underline-link font-semibold text-[#C4B5FD] hover:text-white gap-1 transition-colors"
+                  className="group sm-underline-link font-semibold text-[#7C3AED] hover:text-[#5B21B6] gap-1 transition-colors"
                 >
                   <span>Try the interactive demo</span>
                   <ArrowRight className="w-3 h-3 sm-arrow" />

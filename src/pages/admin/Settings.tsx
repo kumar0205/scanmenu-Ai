@@ -25,7 +25,7 @@ import {
 import toast from 'react-hot-toast';
 import type { Restaurant } from '../../types';
 import { previewStore } from '../../lib/previewStore';
-import { isPreviewRestaurantId } from '../../lib/previewData';
+import { isPreviewRestaurant, isPreviewRestaurantId } from '../../lib/previewData';
 import {
   fetchAiIndexStatus,
   indexRestaurantMenuForAi,
@@ -40,6 +40,12 @@ type RewardSettings = Restaurant['rewards'];
 export default function Settings() {
   const { restaurant, restaurantId, setRestaurant, isDemo } = useAuthContext();
   const { t, language, setLanguage } = useI18n();
+  const isDemoSpice = isDemo || isPreviewRestaurant(restaurant) || isPreviewRestaurantId(restaurantId);
+  const blockDemoSettingsChange = () => {
+    if (!isDemoSpice) return false;
+    toast.error('Settings cannot be changed in the demo Spice Restaurant.');
+    return true;
+  };
   const [name, setName] = useState(restaurant?.name ?? '');
   const [slug, setSlug] = useState(restaurant?.slug ?? '');
   const [streetArea, setStreetArea] = useState(restaurant?.streetArea ?? '');
@@ -218,6 +224,7 @@ export default function Settings() {
   };
 
   async function handleSoundUpload(file: File) {
+    if (blockDemoSettingsChange()) return;
     if (!restaurantId) return;
 
     // Limit file size to 800KB to ensure it fits comfortably within storage limits
@@ -255,6 +262,7 @@ export default function Settings() {
   }
 
   async function handleRemoveSound() {
+    if (blockDemoSettingsChange()) return;
     if (!restaurantId) return;
     try {
       if (audioRef.current) {
@@ -273,6 +281,7 @@ export default function Settings() {
   }
 
   const handleAddDeliveryPlace = () => {
+    if (blockDemoSettingsChange()) return;
     const nameStr = newPlaceName.trim();
     const feeVal = Number(newPlaceFee);
     if (!nameStr) {
@@ -293,6 +302,7 @@ export default function Settings() {
   };
 
   async function saveInfo() {
+    if (blockDemoSettingsChange()) return;
     const cleanSlug = slug.toLowerCase().trim().replace(/[^a-z0-9-]/g, '');
     if (!cleanSlug) {
       toast.error("URL Slug cannot be empty");
@@ -377,6 +387,7 @@ export default function Settings() {
   }
 
   async function saveGoogle() {
+    if (blockDemoSettingsChange()) return;
     if (!isDemo && restaurantId) {
       await updateRestaurant(restaurantId, { googleReviewUrl: googleUrl });
     }
@@ -385,6 +396,7 @@ export default function Settings() {
   }
 
   async function saveRewards() {
+    if (blockDemoSettingsChange()) return;
     if (!isDemo && restaurantId) {
       await updateRestaurant(restaurantId, { rewards });
     }
@@ -393,6 +405,7 @@ export default function Settings() {
   }
 
   async function saveTax() {
+    if (blockDemoSettingsChange()) return;
     if (!isDemo && restaurantId) {
       await updateRestaurant(restaurantId, { tax });
     }
@@ -401,6 +414,7 @@ export default function Settings() {
   }
 
   async function saveAiSettings() {
+    if (blockDemoSettingsChange()) return;
     if (!restaurant) return;
     setAiSaving(true);
     try {
@@ -432,6 +446,7 @@ export default function Settings() {
   }
 
   async function handleIndexMenuForAi() {
+    if (blockDemoSettingsChange()) return;
     if (!restaurantId) return;
 
     setAiIndexing(true);
@@ -463,6 +478,7 @@ export default function Settings() {
   }
 
   async function handleLogoUpload(file: File) {
+    if (blockDemoSettingsChange()) return;
     if (!restaurantId) return;
     setUploadPct(0);
     try {
@@ -492,6 +508,7 @@ export default function Settings() {
   }
 
   async function handleCoverImagesUpload(files: FileList) {
+    if (blockDemoSettingsChange()) return;
     if (!restaurantId) return;
     setCoverUploadPct(0);
     try {
@@ -531,6 +548,7 @@ export default function Settings() {
   }
 
   async function removeCoverImage(index: number) {
+    if (blockDemoSettingsChange()) return;
     if (!restaurantId) return;
     const newImages = [...coverImages];
     newImages.splice(index, 1);
@@ -548,6 +566,7 @@ export default function Settings() {
   }
 
   async function handleDeleteAllItems() {
+    if (blockDemoSettingsChange()) return;
     if (isDemo || isPreviewRestaurantId(restaurantId)) {
       previewStore.deleteAllMenuItems();
       toast.success('All items deleted (Preview)');
@@ -570,6 +589,7 @@ export default function Settings() {
   }
 
   async function handleDeleteAccount() {
+    if (blockDemoSettingsChange()) return;
     if (deleteConfirm !== 'DELETE') return;
     toast.error('Account deletion is currently disabled. Please contact support.');
     setDeleteModal(false);
@@ -779,6 +799,7 @@ export default function Settings() {
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    if (blockDemoSettingsChange()) return;
                                     setDeliveryPlaces(prev => prev.filter((_, i) => i !== idx));
                                   }}
                                   className="text-[#ef4444] hover:text-red-400 text-xs font-bold px-2 py-1 border border-transparent hover:border-[#ef4444]/30 rounded transition shrink-0"
@@ -848,7 +869,10 @@ export default function Settings() {
                     return (
                       <button
                         key={lang.code}
-                        onClick={() => setLanguage(lang.code as 'en' | 'te' | 'hi')}
+                        onClick={() => {
+                          if (blockDemoSettingsChange()) return;
+                          setLanguage(lang.code as 'en' | 'te' | 'hi');
+                        }}
                         className={`p-3 rounded-lg border text-left transition-all duration-200 flex flex-col gap-1 ${isSelected
                             ? 'border-[#3b82f6] bg-[#3b82f6]/10 text-[#3b82f6] dark:text-white'
                             : 'border-slate-200 dark:border-[#2a2a2a] bg-slate-50 dark:bg-[#1a1a1a] text-slate-500 dark:text-[#a1a1aa] hover:border-slate-300 dark:hover:border-[#52525b] hover:text-slate-900 dark:hover:text-white'
@@ -910,7 +934,7 @@ export default function Settings() {
                         <Loader2 className="w-4 h-4 animate-spin" /> Uploading {uploadPct}%
                       </div>
                     ) : (
-                      <button onClick={() => fileRef.current?.click()} className="text-sm font-semibold text-[#3b82f6] hover:underline">
+                      <button onClick={() => { if (blockDemoSettingsChange()) return; fileRef.current?.click(); }} className="text-sm font-semibold text-[#3b82f6] hover:underline">
                         {t('settings.uploadLogo')}
                       </button>
                     )}
@@ -968,7 +992,7 @@ export default function Settings() {
                   ) : (
                     <div
                       className="border border-dashed border-slate-300 dark:border-[#2a2a2a] hover:border-premium-primary rounded-xl p-5 text-center cursor-pointer transition-colors"
-                      onClick={() => soundFileRef.current?.click()}
+                      onClick={() => { if (blockDemoSettingsChange()) return; soundFileRef.current?.click(); }}
                     >
                       <Volume2 className="w-7 h-7 text-slate-400 dark:text-[#52525b] mx-auto mb-1.5" />
                       <span className="text-sm font-bold text-slate-900 dark:text-white block">Upload Notification Sound</span>
@@ -1020,7 +1044,7 @@ export default function Settings() {
                 ))}
 
                 <button
-                  onClick={() => coverFilesRef.current?.click()}
+                  onClick={() => { if (blockDemoSettingsChange()) return; coverFilesRef.current?.click(); }}
                   className="aspect-[4/3] rounded-xl border-2 border-dashed border-slate-300 dark:border-[#2a2a2a] hover:border-premium-primary flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-[#52525b] hover:text-premium-primary transition-colors"
                 >
                   {coverUploadPct !== null ? (
@@ -1389,6 +1413,7 @@ export default function Settings() {
                         {!isEditing && (
                           <button
                             onClick={() => {
+                              if (blockDemoSettingsChange()) return;
                               setStaffSetupRole(role);
                               setStaffPin('');
                               setStaffPinConfirm('');
@@ -1435,6 +1460,7 @@ export default function Settings() {
                           <div className="flex gap-2">
                             <button
                               onClick={async () => {
+                                if (blockDemoSettingsChange()) return;
                                 if (staffPin.length < 4) { toast.error('PIN must be at least 4 digits'); return; }
                                 if (staffPin !== staffPinConfirm) { toast.error('PINs do not match'); return; }
                                 if (!restaurantId) return;
@@ -1543,8 +1569,8 @@ export default function Settings() {
                 <p className="text-slate-500 dark:text-[#52525b] text-xs font-semibold">Permanently delete menu items or your entire restaurant account. This action cannot be undone.</p>
               </div>
               <div className="flex flex-wrap gap-3 select-none shrink-0">
-                <Button variant="danger" onClick={() => setDeleteItemsModal(true)}>Delete All Menu Items</Button>
-                <Button variant="danger" onClick={() => setDeleteModal(true)}>Delete Account</Button>
+                <Button variant="danger" onClick={() => { if (blockDemoSettingsChange()) return; setDeleteItemsModal(true); }}>Delete All Menu Items</Button>
+                <Button variant="danger" onClick={() => { if (blockDemoSettingsChange()) return; setDeleteModal(true); }}>Delete Account</Button>
               </div>
             </section>
           </div>

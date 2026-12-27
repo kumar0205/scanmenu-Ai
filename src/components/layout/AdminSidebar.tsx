@@ -83,18 +83,20 @@ export function AdminSidebar({ isOpen, onClose, isCollapsed = false, onToggleCol
       <div className="flex items-center gap-3 p-5 border-b border-slate-200 dark:border-premium-border min-h-[64px] relative">
         <ScanMenuLogo className="w-8 h-8 shrink-0 shadow-premium rounded-lg" />
         {!isCollapsed && (
-          <motion.span
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="font-admin-display text-slate-900 dark:text-premium-text font-bold text-lg tracking-tight truncate"
-          >
-            ScanMenu
-          </motion.span>
-        )}
-        {!isCollapsed && isDemo && (
-          <span className="ml-auto text-[10px] bg-premium-warning/15 text-premium-warning border border-premium-warning/30 px-2 py-0.5 rounded-full font-semibold shrink-0">
-            {userRole === 'waiter' ? 'DEMO · Waiter' : 'DEMO'}
-          </span>
+          <div className="flex flex-col items-start min-w-0 flex-1">
+            <motion.span
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="font-admin-display text-slate-900 dark:text-premium-text font-bold text-lg leading-tight tracking-tight truncate max-w-full"
+            >
+              ScanMenu
+            </motion.span>
+            {isDemo && (
+              <span className="mt-1 text-[9px] leading-none bg-premium-warning/15 text-premium-warning border border-premium-warning/30 px-2 py-0.5 rounded-full font-semibold uppercase tracking-wide whitespace-nowrap">
+                {userRole === 'waiter' ? 'Demo Mock Data · Waiter' : 'Demo Mock Data'}
+              </span>
+            )}
+          </div>
         )}
         {!isCollapsed && !isDemo && roleBadge && (
           <span

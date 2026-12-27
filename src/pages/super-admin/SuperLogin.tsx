@@ -150,14 +150,14 @@ export default function SuperLogin() {
   };
 
   return (
-    <div className="min-h-screen bg-[#111827] flex flex-col justify-center items-center px-4 font-sans">
+    <div className="min-h-screen bg-[#FAFAF8] flex flex-col justify-center items-center px-4 font-sans">
       <div className="mb-8 text-center">
-        <ScanMenuLogo className="w-16 h-16 mx-auto mb-4 shadow-lg shadow-violet-900/40 rounded-2xl" />
-        <h1 className="text-2xl font-bold text-white tracking-tight">ScanMenu Super Admin</h1>
-        <p className="text-gray-400 text-sm mt-2">Platform Owner Control Panel</p>
+        <ScanMenuLogo className="w-16 h-16 mx-auto mb-4 shadow-lg shadow-violet-200 rounded-2xl" />
+        <h1 className="text-2xl font-bold text-[#161513] tracking-tight">ScanMenu Super Admin</h1>
+        <p className="text-[#57524B] text-sm mt-2">Platform Owner Control Panel</p>
       </div>
 
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl p-8">
+      <div className="w-full max-w-md bg-white border border-[#E6E2D8] rounded-2xl shadow-[0_24px_56px_-24px_rgba(22,21,19,0.14)] p-8">
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3">
