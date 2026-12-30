@@ -32,6 +32,7 @@ const SuperSettings = lazy(() => import('./pages/super-admin/PlatformSettings'))
 const MenuPage = lazy(() => import('./pages/customer/MenuPage'));
 const RatingPage = lazy(() => import('./pages/customer/RatingPage'));
 const OrderSuccessPage = lazy(() => import('./pages/customer/OrderSuccessPage'));
+const PayPage = lazy(() => import('./pages/customer/PayPage'));
 
 const GlobalLoader = () => <ScanMenuLoader />;
 
@@ -103,6 +104,7 @@ export default function App() {
 
               <Route path="/:restaurantSlug" element={<MenuPage />} />
               <Route path="/:restaurantSlug/success/:orderId" element={<OrderSuccessPage />} />
+              <Route path="/:restaurantSlug/pay/:orderId" element={<PayPage />} />
               <Route path="/:restaurantSlug/rate/:orderId" element={<RatingPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

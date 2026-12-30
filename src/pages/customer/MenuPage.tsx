@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo, memo, useCallback, useDeferredValue } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
-import { Search, ShoppingBag, Plus, Minus, X, Utensils, Home, Star, Clock, MapPin, Phone, History, Flame, Leaf, Sparkles, ChevronRight, ArrowUpDown, Menu, Loader2 } from 'lucide-react';
+import { Search, ShoppingBag, Plus, Minus, X, Utensils, Home, Star, Clock, MapPin, Phone, History, Flame, Leaf, Sparkles, ChevronRight, ArrowUpDown, Menu, Loader2, QrCode, CheckCircle2 } from 'lucide-react';
 import { Timestamp, doc, setDoc, onSnapshot, collection, serverTimestamp, updateDoc, runTransaction } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { useRestaurant } from '../../hooks/useRestaurant';
@@ -464,7 +464,7 @@ export default function MenuPage() {
         const counterDoc = await transaction.get(counterRef);
         const newCount = counterDoc.exists() ? (counterDoc.data().count || 0) + 1 : 1;
         transaction.set(counterRef, { count: newCount }, { merge: true });
-        return newCount + getMinDailyOrderCounter(restaurant.id);
+        return newCount + getMinDailyOrderCounter(restaurant.id, orderDate);
       });
 
       await setDoc(orderRef, {
@@ -631,7 +631,7 @@ export default function MenuPage() {
           const counterDoc = await transaction.get(counterRef);
           const newCount = counterDoc.exists() ? (counterDoc.data().count || 0) + 1 : 1;
           transaction.set(counterRef, { count: newCount }, { merge: true });
-          return newCount + getMinDailyOrderCounter(restaurant.id);
+          return newCount + getMinDailyOrderCounter(restaurant.id, orderDate);
         });
 
         const orderRef = doc(collection(db, 'restaurants', restaurant.id, 'orders'));
@@ -1202,21 +1202,55 @@ export default function MenuPage() {
                             <span>{formatCurrency(order.totalAmount, restaurant?.currency ?? '₹')}</span>
                           </div>
                         </div>
-                        {((order.status === 'pending' || order.status === 'accepted' || order.status === 'preparing' || order.status === 'ready') ||
-                          ((order.status === 'served' || order.status === 'completed' || order.status === 'delivered') && !order.ratingSubmitted)) && (
-                          <div className="mt-4 space-y-3">
-                            {(order.status === 'pending' || order.status === 'accepted' || order.status === 'preparing' || order.status === 'ready') && (
-                              <button
-                                onClick={() => {
-                                  setSelectedOrderForExtra(order);
-                                  setExtraItemsCart({});
-                                  setExtraSearchQuery('');
-                                }}
-                                className="block w-full text-center bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold py-3 px-2 rounded-lg text-xs transition border border-stone-200"
-                              >
-                                + Add Extra Items
-                              </button>
+                        {order.status !== 'cancelled' && (
+                          <div className="mt-4 space-y-2.5">
+                            {order.paymentStatus === 'paid' && (
+                              <div className="flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-xs">
+                                <CheckCircle2 className="w-3.5 h-3.5" /> Payment Paid
+                              </div>
                             )}
+                            {order.paymentStatus === 'verifying' && (
+                              <div className="flex items-center justify-center gap-1.5 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 font-bold text-xs">
+                                <Clock className="w-3.5 h-3.5" /> Payment Verifying…
+                              </div>
+                            )}
+
+                            {(() => {
+                              const canAddExtra =
+                                order.status === 'pending' ||
+                                order.status === 'accepted' ||
+                                order.status === 'preparing' ||
+                                order.status === 'ready';
+                              const canPay = order.paymentStatus !== 'paid';
+                              if (!canAddExtra && !canPay) return null;
+
+                              return (
+                                <div className={canAddExtra && canPay ? 'grid grid-cols-2 gap-2.5' : 'block'}>
+                                  {canAddExtra && (
+                                    <button
+                                      onClick={() => {
+                                        setSelectedOrderForExtra(order);
+                                        setExtraItemsCart({});
+                                        setExtraSearchQuery('');
+                                      }}
+                                      className="w-full text-center bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold py-3 px-2 rounded-lg text-xs transition border border-stone-200"
+                                    >
+                                      + Add Extra Items
+                                    </button>
+                                  )}
+                                  {canPay && (
+                                    <Link
+                                      to={`/${restaurantSlug}/pay/${order.id}`}
+                                      className="w-full text-center bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-2 rounded-lg text-xs transition shadow-sm flex items-center justify-center gap-1.5"
+                                    >
+                                      <QrCode className="w-3.5 h-3.5" />
+                                      {order.paymentStatus === 'verifying' ? 'View Payment' : 'Pay / Checkout'}
+                                    </Link>
+                                  )}
+                                </div>
+                              );
+                            })()}
+
                             {(order.status === 'served' || order.status === 'completed' || order.status === 'delivered') && !order.ratingSubmitted && (
                               <Link
                                 to={`/${restaurantSlug}/rate/${order.id}`}

@@ -162,11 +162,14 @@ service cloud.firestore {
         allow update: if isDemoRestaurant(restaurantId) || (request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin()));
         allow delete: if canWriteDemo(restaurantId) || (request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin()));
 
-        // Waiter: can accept and transition order status
+        // Waiter: can accept and transition order status or verify payment
         allow update: if isWaiter(restaurantId) &&
           request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['status', 'updatedAt', 'timeline']) &&
+            .hasAny(['status', 'updatedAt', 'timeline', 'paymentStatus', 'paymentMethod']) &&
           (
+            // Verify / accept or decline payment request
+            (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paymentStatus', 'paymentMethod', 'updatedAt']) &&
+             request.resource.data.paymentStatus in ['paid', 'unpaid']) ||
             // Accept order (pending -> accepted)
             (resource.data.status == 'pending' && request.resource.data.status == 'accepted') ||
             // Start cooking (accepted -> preparing)
@@ -183,12 +186,16 @@ service cloud.firestore {
             (resource.data.status in ['pending', 'accepted', 'preparing', 'ready', 'out_for_delivery'] && request.resource.data.status == 'cancelled')
           );
 
-        // Customer updates: rating only
+        // Customer updates: rating or UPI payment confirmation only
         allow update: if request.auth != null &&
-          resource.data.customerId == request.auth.uid &&
-          resource.data.ratingSubmitted == false &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ratingSubmitted']) &&
-          request.resource.data.ratingSubmitted == true;
+          resource.data.customerId == request.auth.uid && (
+            (resource.data.ratingSubmitted == false &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ratingSubmitted']) &&
+              request.resource.data.ratingSubmitted == true) ||
+            (resource.data.get('paymentStatus', 'unpaid') != 'paid' &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paymentStatus', 'paymentMethod', 'updatedAt']) &&
+              request.resource.data.paymentStatus == 'verifying')
+          );
       }
       match /ratings/{ratingId} { 
         allow read: if isDemoRestaurant(restaurantId) || (request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin() || isWaiter(restaurantId))); 

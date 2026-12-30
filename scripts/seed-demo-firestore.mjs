@@ -46,6 +46,7 @@ initializeApp({
 const db = getFirestore();
 const RESTAURANT_ID = 'preview-spice-restaurant';
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const DEMO_STATIC_ORDERS_CUTOFF_DATE = '2026-12-30';
 
 function getTodayIST() {
   const istTime = new Date(Date.now() + 330 * 60000);
@@ -778,21 +779,27 @@ async function main() {
     batch.set(restRef.collection('tables').doc(id), data, { merge: true });
   }
 
-  // Orders
-  for (const order of todayOrders) {
-    const { id, ...data } = order;
-    batch.set(restRef.collection('orders').doc(id), data);
+  const shouldSeedTodayOrders = todayStr < DEMO_STATIC_ORDERS_CUTOFF_DATE;
+
+  // Orders (only seed for dates strictly before DEMO_STATIC_ORDERS_CUTOFF_DATE)
+  if (shouldSeedTodayOrders) {
+    for (const order of todayOrders) {
+      const { id, ...data } = order;
+      batch.set(restRef.collection('orders').doc(id), data);
+    }
+
+    // Daily counter (tracks live non-demo orders; preview UI offsets by +5 static demo orders pre-cutoff)
+    batch.set(restRef.collection('dailyCounters').doc(todayStr), { count: 0 });
+
+    // Dashboard snapshot
+    batch.set(restRef.collection('dailySnapshots').doc(todayStr), snapshot);
   }
 
-  // Daily counter (tracks live non-demo orders; preview UI offsets by +5 static demo orders)
-  batch.set(restRef.collection('dailyCounters').doc(todayStr), { count: 0 });
-
-  // Dashboard snapshot
-  batch.set(restRef.collection('dailySnapshots').doc(todayStr), snapshot);
-
-  // Daily analytics
+  // Daily analytics (only historical dates strictly before cutoff)
   for (const dayDoc of dailyAnalyticsWrites) {
-    batch.set(restRef.collection('analytics').doc(dayDoc.date), dayDoc);
+    if (dayDoc.date < DEMO_STATIC_ORDERS_CUTOFF_DATE) {
+      batch.set(restRef.collection('analytics').doc(dayDoc.date), dayDoc);
+    }
   }
 
   // Monthly rollups

@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react';
-import { ClipboardList, ArrowUpDown, User, Phone, MapPin, ShoppingBag, Clock } from 'lucide-react';
+import { useState, useMemo, useRef } from 'react';
+import { ClipboardList, ArrowUpDown, User, Phone, MapPin, ShoppingBag, Clock, Search, X, BellRing, CheckCircle2, Trash2, AlertTriangle } from 'lucide-react';
 import { AdminHeader } from '../../components/layout/AdminHeader';
 import { Badge, statusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -7,7 +7,10 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { useAuthContext } from '../../context/AuthContext';
 import { useI18n } from '../../context/I18nContext';
 import { useOrders } from '../../hooks/useOrders';
-import { updateOrderStatus } from '../../firebase/db';
+import { updateOrderStatus, updateOrder } from '../../firebase/db';
+import { deleteOrderAndSyncAnalytics } from '../../firebase/analyticsDb';
+import { useAnalyticsStore } from '../../store/useAnalyticsStore';
+import { DEMO_LOCKED_MESSAGE } from '../../hooks/useDemoAccess';
 import { doc, setDoc, Timestamp } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import { isStaticDemoOrderId } from '../../lib/demoSeedData';
@@ -27,7 +30,9 @@ const DELIVERY_TABS = ['all', 'pending', 'accepted', 'out_for_delivery', 'delive
 type StatusTab = typeof NORMAL_TABS[number] | typeof DELIVERY_TABS[number];
 
 export default function Orders() {
-  const { restaurantId, restaurant, globalStartDate, globalEndDate } = useAuthContext();
+  const { restaurantId, restaurant, userRole, isDemoLocked, globalStartDate, globalEndDate } = useAuthContext();
+  const clearAnalyticsCache = useAnalyticsStore((s) => s.clearCache);
+  const canDeleteOrders = userRole !== 'waiter';
   const { t } = useI18n();
 
   const dateGapDays = useMemo(() => {
@@ -45,12 +50,95 @@ export default function Orders() {
   const [activeTab, setActiveTab] = useState<StatusTab>('all');
   const [typeFilter, setTypeFilter] = useState<'all' | 'dinein' | 'delivery'>('all');
   const [sortOrder, setSortOrder] = useState<'latest' | 'oldest'>('oldest');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [isPlaceOrderOpen, setIsPlaceOrderOpen] = useState(false);
+  const [isRequestsOpen, setIsRequestsOpen] = useState(false);
   const [selectedOrderDetails, setSelectedOrderDetails] = useState<Order | null>(null);
+  const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
+  const [deletingOrder, setDeletingOrder] = useState(false);
   const currency = restaurant?.currency ?? '₹';
   useNow(1000); // tick every second to keep formatTimeAgo live
 
+  const paymentRequests = useMemo(
+    () =>
+      orders
+        .filter((o) => o.paymentStatus === 'verifying' && o.status !== 'cancelled')
+        .sort((a, b) => {
+          const timeA = typeof a.updatedAt?.toMillis === 'function' ? a.updatedAt.toMillis() : 0;
+          const timeB = typeof b.updatedAt?.toMillis === 'function' ? b.updatedAt.toMillis() : 0;
+          return timeB - timeA;
+        }),
+    [orders]
+  );
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const matchesSearch = (order: Order): boolean => {
+    if (!normalizedQuery) return true;
+    const rawTokens = normalizedQuery.split(/\s+/).filter(Boolean);
+    const itemsText = (order.items || [])
+      .map(i => [
+        i.name,
+        i.categoryName,
+        String(i.price),
+        `${currency}${i.price}`,
+        `${i.qty}x`,
+        String(i.qty),
+        String(i.price * i.qty),
+        `${currency}${i.price * i.qty}`,
+        i.isVeg ? 'veg' : 'non-veg nonveg',
+        i.isExtra ? 'extra' : '',
+      ].filter(Boolean).join(' '))
+      .join(' ');
+    const addr = order.address;
+    const addressText = addr
+      ? [addr.title, addr.name, addr.phone, addr.address, addr.street, addr.landmark, addr.town, addr.pincode]
+          .filter(Boolean)
+          .join(' ')
+      : '';
+    const amountFields = [
+      order.totalAmount,
+      order.total,
+      order.subtotal,
+      order.taxes,
+      order.deliveryFee,
+      order.platformFee,
+    ]
+      .filter((v) => v !== undefined && v !== null)
+      .flatMap((v) => [String(v), `${currency}${v}`]);
+
+    const haystack = [
+      order.id,
+      order.dailyOrderId !== undefined ? `#${order.dailyOrderId} ${order.dailyOrderId}` : '',
+      order.customerName,
+      order.customerPhone,
+      order.whatsappPhone,
+      order.tableNumber,
+      order.tableNumber ? `table ${order.tableNumber}` : '',
+      order.isParcel ? 'parcel takeaway' : '',
+      order.orderType,
+      order.orderType === 'dinein' ? 'dine-in dine in' : '',
+      order.orderSource,
+      order.status,
+      order.status ? t(`orders.status.${order.status}`) : '',
+      order.paymentStatus,
+      order.paymentMethod,
+      order.orderDate,
+      order.note,
+      ...amountFields,
+      itemsText,
+      addressText,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+
+    return rawTokens.every((token) => haystack.includes(token));
+  };
+
   const filtered = orders.filter(o => {
+    if (!matchesSearch(o)) return false;
     if (typeFilter !== 'all') {
       const isDeliveryOrder = o.orderType === 'delivery';
       if (typeFilter === 'delivery' && !isDeliveryOrder) return false;
@@ -162,6 +250,91 @@ export default function Orders() {
     }
   }
 
+  async function markPaid(order: Order) {
+    if (!restaurantId) return;
+    try {
+      if (isStaticDemoOrderId(order.id)) {
+        const { id: _id, ...orderData } = order;
+        await setDoc(
+          doc(db, 'restaurants', restaurantId, 'orders', order.id),
+          {
+            ...orderData,
+            paymentStatus: 'paid',
+            paymentMethod: order.paymentMethod || 'upi',
+            updatedAt: Timestamp.now(),
+          },
+          { merge: true }
+        );
+      } else {
+        await updateOrder(restaurantId, order.id, {
+          paymentStatus: 'paid',
+          paymentMethod: order.paymentMethod || 'upi',
+          updatedAt: Timestamp.now(),
+        });
+      }
+      toast.success('Order marked as paid!');
+    } catch (err) {
+      console.error('Failed to mark order paid:', err);
+      toast.error('Failed to mark order as paid');
+    }
+  }
+
+  async function rejectPaymentRequest(order: Order) {
+    if (!restaurantId) return;
+    try {
+      if (isStaticDemoOrderId(order.id)) {
+        const { id: _id, ...orderData } = order;
+        await setDoc(
+          doc(db, 'restaurants', restaurantId, 'orders', order.id),
+          {
+            ...orderData,
+            paymentStatus: 'unpaid',
+            paymentMethod: order.paymentMethod || 'upi',
+            updatedAt: Timestamp.now(),
+          },
+          { merge: true }
+        );
+      } else {
+        await updateOrder(restaurantId, order.id, {
+          paymentStatus: 'unpaid',
+          paymentMethod: order.paymentMethod || 'upi',
+          updatedAt: Timestamp.now(),
+        });
+      }
+      toast.success('Payment request declined — marked unpaid.');
+    } catch (err) {
+      console.error('Failed to decline payment request:', err);
+      toast.error('Failed to update payment status');
+    }
+  }
+
+  async function handleConfirmDeleteOrder() {
+    if (!restaurantId || !orderToDelete) return;
+    if (isDemoLocked) {
+      toast.error(DEMO_LOCKED_MESSAGE);
+      return;
+    }
+    setDeletingOrder(true);
+    try {
+      await deleteOrderAndSyncAnalytics(restaurantId, orderToDelete);
+      clearAnalyticsCache();
+      toast.success('Order permanently deleted.');
+      if (selectedOrderDetails?.id === orderToDelete.id) {
+        setSelectedOrderDetails(null);
+      }
+      setOrderToDelete(null);
+    } catch (err: any) {
+      console.error('Failed to delete order:', err);
+      toast.error(
+        err?.code === 'permission-denied'
+          ? 'Permission denied. Only owners/super admins (or unlocked demo mode) can delete orders.'
+          : `Failed to delete order${err?.code ? ` (${err.code})` : ''}`
+      );
+    } finally {
+      setDeletingOrder(false);
+    }
+  }
+
   async function cancel(order: Order) {
     if (!restaurantId) return;
     if (!window.confirm('Are you sure you want to cancel this order?')) return;
@@ -193,6 +366,25 @@ export default function Orders() {
     >
       <AdminHeader title={t('header.title.orders')} showStoreToggle={false} showProfile={false}>
         <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setIsRequestsOpen(true)}
+            className={clsx(
+              'relative flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition',
+              paymentRequests.length > 0
+                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 hover:bg-amber-500/25'
+                : 'bg-slate-50 dark:bg-premium-bg text-slate-700 dark:text-premium-text border-slate-200 dark:border-premium-border hover:bg-slate-100 dark:hover:bg-premium-hover'
+            )}
+            aria-label="Payment Requests"
+          >
+            <BellRing className={clsx('w-4 h-4 shrink-0', paymentRequests.length > 0 && 'animate-pulse')} />
+            <span className="hidden sm:inline">Requests</span>
+            {paymentRequests.length > 0 && (
+              <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-amber-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm">
+                {paymentRequests.length > 9 ? '9+' : paymentRequests.length}
+              </span>
+            )}
+          </button>
           <Button
             size="sm"
             onClick={() => setIsPlaceOrderOpen(true)}
@@ -242,6 +434,34 @@ export default function Orders() {
           </div>
 
           <div className="flex gap-3 items-center flex-wrap w-full xl:w-auto">
+            {/* Search toggle button */}
+            <button
+              type="button"
+              onClick={() => {
+                setSearchOpen((prev) => {
+                  const next = !prev;
+                  if (next) {
+                    setTimeout(() => searchInputRef.current?.focus(), 0);
+                  }
+                  return next;
+                });
+              }}
+              className={clsx(
+                'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold border transition h-[38px]',
+                searchOpen || normalizedQuery
+                  ? 'bg-premium-primary/15 text-premium-primary border-premium-primary/30'
+                  : 'bg-slate-50 dark:bg-premium-bg text-slate-600 dark:text-premium-muted hover:text-slate-950 dark:hover:text-premium-text border-slate-200 dark:border-premium-border'
+              )}
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Search</span>
+              {normalizedQuery && (
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-premium-primary text-white text-[10px] leading-none">
+                  {sortedFiltered.length}
+                </span>
+              )}
+            </button>
+
             {/* Type Filter */}
             <select
               value={typeFilter}
@@ -267,6 +487,37 @@ export default function Orders() {
           </div>
         </div>
 
+        {/* Universal Order Search Bar */}
+        {(searchOpen || normalizedQuery) && (
+          <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-3 shadow-sm dark:shadow-premium flex items-center gap-2.5">
+            <Search className="w-4 h-4 text-slate-400 dark:text-premium-muted shrink-0 ml-1" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by order #, item, price, customer, phone, table, status, note, address..."
+              className="flex-1 min-w-0 bg-transparent text-sm font-medium text-slate-900 dark:text-premium-text placeholder:text-slate-400 dark:placeholder:text-premium-muted focus:outline-none py-1"
+            />
+            {normalizedQuery && (
+              <span className="text-[11px] font-bold text-slate-500 dark:text-premium-muted shrink-0 whitespace-nowrap">
+                {sortedFiltered.length} result{sortedFiltered.length === 1 ? '' : 's'}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSearchOpen(false);
+              }}
+              aria-label="Clear and close search"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-premium-text hover:bg-slate-100 dark:hover:bg-premium-bg transition shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         {isRangeInvalid ? (
           <div className="text-center py-24 bg-white dark:bg-premium-card border border-premium-danger/20 rounded-2xl text-slate-400 dark:text-premium-muted space-y-3 shadow-sm bg-premium-danger/[0.02]">
             <ClipboardList className="w-12 h-12 text-premium-danger mx-auto animate-bounce" />
@@ -282,7 +533,18 @@ export default function Orders() {
         ) : filtered.length === 0 ? (
           <div className="text-center py-24 bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl text-slate-400 dark:text-premium-muted space-y-3 shadow-sm">
             <ClipboardList className="w-12 h-12 text-slate-200 dark:text-premium-border mx-auto" />
-            <p className="text-sm font-semibold">{t('orders.noOrders')}</p>
+            <p className="text-sm font-semibold">
+              {normalizedQuery ? `No orders match "${searchQuery.trim()}".` : t('orders.noOrders')}
+            </p>
+            {normalizedQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-premium-primary/15 text-premium-primary border border-premium-primary/30 hover:bg-premium-primary/20 transition"
+              >
+                <X className="w-3.5 h-3.5" /> Clear Search
+              </button>
+            )}
           </div>
         ) : (
           <motion.div 
@@ -306,6 +568,7 @@ export default function Orders() {
                     currency={currency}
                     onAdvance={advance}
                     onCancel={cancel}
+                    onMarkPaid={markPaid}
                     onShowDetails={setSelectedOrderDetails}
                     t={t}
                   />
@@ -487,6 +750,16 @@ export default function Orders() {
                       </Button>
                     </div>
 
+                    {openOrder.status !== 'cancelled' && openOrder.paymentStatus !== 'paid' && (
+                      <Button
+                        size="md"
+                        className="w-full font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                        onClick={() => markPaid(openOrder)}
+                      >
+                        ✓ Mark as Paid
+                      </Button>
+                    )}
+
                     {openOrder.status !== 'cancelled' && (
                       <Button
                         size="md"
@@ -499,6 +772,23 @@ export default function Orders() {
                         🚫 Cancel Order
                       </Button>
                     )}
+
+                    {canDeleteOrders && (
+                      <Button
+                        size="md"
+                        variant="outline"
+                        className="w-full font-bold border-red-500/40 text-red-600 dark:text-red-400 hover:bg-red-500/10"
+                        onClick={() => {
+                          if (isDemoLocked) {
+                            toast.error(DEMO_LOCKED_MESSAGE);
+                            return;
+                          }
+                          setOrderToDelete(openOrder);
+                        }}
+                      >
+                        <Trash2 className="w-4 h-4" /> Delete Order Permanently
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -507,6 +797,157 @@ export default function Orders() {
         })()}
       </div>
       <PlaceOrderModal open={isPlaceOrderOpen} onClose={() => setIsPlaceOrderOpen(false)} />
+
+      {/* Payment Requests Modal (accessible to both Admin and Waiter) */}
+      <Modal
+        open={isRequestsOpen}
+        onClose={() => setIsRequestsOpen(false)}
+        title={`Payment Requests (${paymentRequests.length})`}
+      >
+        {paymentRequests.length === 0 ? (
+          <div className="text-center py-10 space-y-2">
+            <CheckCircle2 className="w-11 h-11 text-emerald-500/70 mx-auto" />
+            <p className="text-sm font-bold text-slate-700 dark:text-premium-text">No pending payment requests</p>
+            <p className="text-xs text-slate-500 dark:text-premium-muted">
+              When a customer taps &ldquo;I have paid&rdquo; on checkout, their request appears here live for Admin or Waiter verification.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3 max-h-[65vh] overflow-y-auto pr-1">
+            {paymentRequests.map((req) => (
+              <div
+                key={req.id}
+                className="bg-slate-50 dark:bg-premium-bg/60 border border-amber-500/30 rounded-2xl p-4 space-y-3 text-left"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-extrabold text-slate-900 dark:text-premium-text">
+                        #{req.dailyOrderId || req.id.slice(-4)}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-500 dark:text-premium-muted">
+                        · {req.orderType === 'delivery' ? 'Delivery' : `Table ${req.tableNumber}`}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">
+                        {req.paymentMethod || 'UPI'}
+                      </span>
+                    </div>
+                    <p className="text-xs font-semibold text-slate-600 dark:text-premium-muted mt-0.5 truncate">
+                      {req.customerName || 'Guest'} · {formatTimeAgo(req.updatedAt || req.createdAt)} ago
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-premium-muted mt-1 line-clamp-2">
+                      {(req.items || []).map((i) => `${i.qty}x ${i.name}`).join(', ')}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-base font-extrabold text-slate-900 dark:text-premium-text">
+                      {formatCurrency(req.totalAmount, currency)}
+                    </p>
+                    <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
+                      Verifying
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200/70 dark:border-premium-border/40">
+                  <Button
+                    size="sm"
+                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                    onClick={() => markPaid(req)}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Accept Payment
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => rejectPaymentRequest(req)}
+                  >
+                    Decline
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setIsRequestsOpen(false);
+                      setSelectedOrderDetails(req);
+                    }}
+                  >
+                    View
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
+
+      {/* Permanent Delete Order Warning Modal */}
+      <Modal
+        open={!!orderToDelete}
+        onClose={() => {
+          if (!deletingOrder) setOrderToDelete(null);
+        }}
+        title="Delete Order Permanently?"
+      >
+        {orderToDelete && (
+          <div className="space-y-4 text-left">
+            <div className="bg-red-500/10 border border-red-500/30 rounded-2xl p-4 flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-sm font-extrabold text-red-600 dark:text-red-400">
+                  Warning: This action cannot be undone
+                </p>
+                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                  Deleting this order will permanently remove it from <strong>Firestore, Orders, Dashboard, and Analytics</strong> (including revenue, order counts, top items, and daily/monthly reports).
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-3.5 text-xs space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-premium-muted font-semibold">Order</span>
+                <span className="font-extrabold text-slate-900 dark:text-premium-text">
+                  #{orderToDelete.dailyOrderId || orderToDelete.id.slice(-4)} ·{' '}
+                  {orderToDelete.orderType === 'delivery' ? 'Delivery' : `Table ${orderToDelete.tableNumber}`}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-premium-muted font-semibold">Customer</span>
+                <span className="font-bold text-slate-900 dark:text-premium-text">{orderToDelete.customerName || 'Guest'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-premium-muted font-semibold">Date</span>
+                <span className="font-bold text-slate-900 dark:text-premium-text">{orderToDelete.orderDate || '—'}</span>
+              </div>
+              <div className="flex justify-between pt-1.5 border-t border-slate-200 dark:border-premium-border/40">
+                <span className="text-slate-500 dark:text-premium-muted font-semibold">Total Amount</span>
+                <span className="font-extrabold text-red-600 dark:text-red-400">
+                  {formatCurrency(orderToDelete.totalAmount, currency)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex gap-2.5 pt-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                disabled={deletingOrder}
+                onClick={() => setOrderToDelete(null)}
+              >
+                Keep Order
+              </Button>
+              <Button
+                variant="danger"
+                className="flex-1 font-bold"
+                loading={deletingOrder}
+                onClick={handleConfirmDeleteOrder}
+              >
+                <Trash2 className="w-4 h-4" /> Permanently Delete
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </motion.div>
   );
 }
@@ -517,11 +958,12 @@ interface OrderCardProps {
   currency: string;
   onAdvance: (o: Order) => void;
   onCancel: (o: Order) => void;
+  onMarkPaid: (o: Order) => void;
   onShowDetails: (o: Order) => void;
   t: (key: string) => string;
 }
 
-function OrderCard({ order, allOrders, currency, onAdvance, onCancel, onShowDetails, t }: OrderCardProps) {
+function OrderCard({ order, allOrders, currency, onAdvance, onCancel, onMarkPaid, onShowDetails, t }: OrderCardProps) {
   const getOrderNumber = () => {
     if (order.dailyOrderId) return order.dailyOrderId;
     
@@ -579,6 +1021,24 @@ function OrderCard({ order, allOrders, currency, onAdvance, onCancel, onShowDeta
               <Badge variant="gray" className="text-[9px] py-0.5 px-1.5 leading-tight uppercase font-extrabold tracking-wider whitespace-nowrap shrink-0">
                 🌐 Website
               </Badge>
+            )}
+            {order.paymentStatus === 'paid' && (
+              <Badge variant="green" className="text-[9px] py-0.5 px-1.5 leading-tight uppercase font-extrabold tracking-wider whitespace-nowrap shrink-0">
+                ✓ Paid
+              </Badge>
+            )}
+            {order.paymentStatus === 'verifying' && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMarkPaid(order);
+                }}
+                className="text-[9px] py-0.5 px-2 rounded-full bg-amber-500 hover:bg-emerald-600 text-white font-extrabold uppercase tracking-wider whitespace-nowrap shrink-0 animate-pulse transition-colors"
+                title="Click to confirm UPI payment"
+              >
+                Verify Paid
+              </button>
             )}
           </div>
           {order.customerName && !order.customerName.toLowerCase().includes('walk-in') && !order.customerName.toLowerCase().includes('walk in') && (

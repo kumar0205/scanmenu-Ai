@@ -285,7 +285,7 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
         const counterDoc = await transaction.get(counterRef);
         const newCount = counterDoc.exists() ? (counterDoc.data().count || 0) + 1 : 1;
         transaction.set(counterRef, { count: newCount }, { merge: true });
-        return newCount + getMinDailyOrderCounter(restaurantId);
+        return newCount + getMinDailyOrderCounter(restaurantId, orderDate);
       });
 
       // Prepare order collection ref

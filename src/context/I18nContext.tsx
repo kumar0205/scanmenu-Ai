@@ -90,7 +90,7 @@ const translations = {
     'orders.status.served': 'Served',
     'orders.status.out_for_delivery': 'Out For Delivery',
     'orders.status.delivered': 'Delivered',
-    'orders.noOrders': 'No orders found for this status.',
+    'orders.noOrders': 'Make order by scanning QR in Tables section.',
     'orders.total': 'Total',
     'orders.updateStatus': 'Update Status',
     
@@ -233,7 +233,7 @@ const translations = {
     'orders.status.served': 'వడ్డించబడింది',
     'orders.status.out_for_delivery': 'డెలివరీకి బయలుదేరింది',
     'orders.status.delivered': 'డెలివరీ చేయబడింది',
-    'orders.noOrders': 'ఈ స్థితికి ఆర్డర్లు లేవు.',
+    'orders.noOrders': 'టేబుల్స్ సెక్షన్‌లో QR స్కాన్ చేసి ఆర్డర్ చేయండి.',
     'orders.total': 'మొత్తం',
     'orders.updateStatus': 'స్థితిని నవీకరించండి',
     
@@ -371,7 +371,7 @@ const translations = {
     'orders.status.served': 'परोसा गया',
     'orders.status.out_for_delivery': 'वितरण के लिए बाहर',
     'orders.status.delivered': 'वितरित',
-    'orders.noOrders': 'इस स्थिति के लिए कोई ऑर्डर नहीं मिला।',
+    'orders.noOrders': 'टेबल्स सेक्शन में QR स्कैन करके ऑर्डर करें।',
     'orders.total': 'कुल',
     'orders.updateStatus': 'स्थिति अपडेट करें',
     

@@ -3,8 +3,9 @@ import {
   Settings as SettingsIcon, Star, Gift, AlertTriangle, Loader2,
   Link2, ExternalLink, X, Plus, Globe,
   Volume2, Play, Square, Trash2, Smartphone, Download, Percent, Users, Copy, CheckCircle, Lock,
-  Sparkles, RefreshCw, CheckCircle2, Image as ImageIcon
+  Sparkles, RefreshCw, CheckCircle2, Image as ImageIcon, QrCode
 } from 'lucide-react';
+import QRCode from 'qrcode';
 
 import { AdminHeader } from '../../components/layout/AdminHeader';
 import { Button } from '../../components/ui/Button';
@@ -71,6 +72,11 @@ export default function Settings() {
   const [googleUrl, setGoogleUrl] = useState(restaurant?.googleReviewUrl ?? '');
   const [rewards, setRewards] = useState<RewardSettings>({ ...DEFAULT_REWARDS, ...(restaurant?.rewards ?? {}) });
   const [tax, setTax] = useState<NonNullable<Restaurant['tax']>>({ ...DEFAULT_TAX, ...(restaurant?.tax ?? {}) });
+  const [upiId, setUpiId] = useState(restaurant?.payment?.upiId ?? '');
+  const [upiName, setUpiName] = useState(restaurant?.payment?.upiName ?? '');
+  const [upiType, setUpiType] = useState<'merchant' | 'personal'>(restaurant?.payment?.upiType ?? 'merchant');
+  const [upiPreviewQr, setUpiPreviewQr] = useState('');
+  const [savingPayment, setSavingPayment] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [deleteModal, setDeleteModal] = useState(false);
@@ -163,6 +169,9 @@ export default function Settings() {
       setGoogleUrl(restaurant.googleReviewUrl ?? '');
       setRewards({ ...DEFAULT_REWARDS, ...(restaurant.rewards ?? {}) });
       setTax({ ...DEFAULT_TAX, ...(restaurant.tax ?? {}) });
+      setUpiId(restaurant.payment?.upiId ?? '');
+      setUpiName(restaurant.payment?.upiName ?? '');
+      setUpiType(restaurant.payment?.upiType ?? 'merchant');
       if (restaurant.coverImages) setCoverImages(restaurant.coverImages);
       else if (restaurant.coverImageUrl) setCoverImages([restaurant.coverImageUrl]);
       setSoundUrl(restaurant.notificationSoundUrl ?? '');
@@ -432,6 +441,67 @@ export default function Settings() {
     }
   }
 
+  useEffect(() => {
+    const cleanUpi = upiId.trim();
+    if (!cleanUpi || !cleanUpi.includes('@')) {
+      setUpiPreviewQr('');
+      return;
+    }
+    const displayName = (upiName.trim() || name.trim() || restaurant?.name || 'Restaurant').trim();
+    const previewLink =
+      upiType === 'merchant'
+        ? `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(displayName)}&am=100.00&tn=Preview&cu=INR`
+        : `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(displayName)}&cu=INR`;
+    let cancelled = false;
+    QRCode.toDataURL(previewLink, {
+      margin: 1,
+      width: 220,
+      color: { dark: '#1A1814', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (!cancelled) setUpiPreviewQr(url);
+      })
+      .catch(() => {
+        if (!cancelled) setUpiPreviewQr('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [upiId, upiName, upiType, name, restaurant?.name]);
+
+  async function savePaymentSettings() {
+    if (blockIfLocked()) return;
+    const cleanUpi = upiId.trim().replace(/\s+/g, '');
+    if (cleanUpi && (!cleanUpi.includes('@') || cleanUpi.startsWith('@') || cleanUpi.endsWith('@'))) {
+      toast.error('Enter a valid UPI ID (e.g. restaurant@okicici or merchant@ybl)');
+      return;
+    }
+    setSavingPayment(true);
+    try {
+      const payload: NonNullable<Restaurant['payment']> = {
+        upiId: cleanUpi,
+        upiName: upiName.trim(),
+        upiType,
+      };
+      if (restaurantId) {
+        await updateRestaurant(restaurantId, { payment: payload });
+      }
+      setUpiId(cleanUpi);
+      setRestaurant({ ...restaurant!, payment: payload });
+      toast.success(cleanUpi ? 'Merchant UPI settings saved!' : 'UPI ID cleared');
+    } catch (err: any) {
+      console.error('Failed to save payment settings:', err);
+      const code = err?.code ? ` (${err.code})` : '';
+      toast.error(
+        err?.code === 'permission-denied'
+          ? 'Permission denied. Deploy latest firestore.rules and verify Demo Modify Access is ON.'
+          : `Failed to save UPI settings${code}`
+      );
+    } finally {
+      setSavingPayment(false);
+    }
+  }
+
   async function saveTax() {
     if (blockIfLocked()) return;
     try {
@@ -642,7 +712,7 @@ export default function Settings() {
   }> = [
     { id: 'general', label: 'General & Ordering', icon: SettingsIcon },
     { id: 'branding', label: 'Branding & Sound', icon: ImageIcon },
-    { id: 'tax', label: 'Tax & Rewards', icon: Percent },
+    { id: 'tax', label: 'Tax, Pay & Rewards', icon: Percent },
     { id: 'ai', label: 'AI Assistant', icon: Sparkles },
     { id: 'staff', label: 'Staff & App', icon: Users },
   ];
@@ -1118,9 +1188,100 @@ export default function Settings() {
           </div>
         )}
 
-        {/* TAB 3: TAX & REWARDS */}
+        {/* TAB 3: TAX, PAY & REWARDS */}
         {activeTab === 'tax' && (
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
+          <div className="space-y-5">
+            {/* Merchant UPI Payment Settings */}
+            <section className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-5 sm:p-6 shadow-sm dark:shadow-premium">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
+                <h3 className="text-slate-950 dark:text-premium-text font-bold flex items-center gap-2">
+                  <QrCode className="w-4 h-4 text-emerald-500" /> Merchant UPI Payments
+                </h3>
+                <span className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                  upiId.trim()
+                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                    : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                }`}>
+                  {upiId.trim() ? 'Active' : 'Not configured'}
+                </span>
+              </div>
+              <p className="text-slate-500 dark:text-[#52525b] text-xs mb-5 font-semibold">
+                Add your Merchant UPI ID so customer checkout QR codes and &ldquo;Pay directly via UPI Apps&rdquo; links open directly to your bank account with the exact order total pre-filled.
+              </p>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                <div className="lg:col-span-8 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Input
+                      label="Merchant UPI ID"
+                      placeholder="e.g. yourshop@ybl or name@okicici"
+                      value={upiId}
+                      onChange={(e) => setUpiId(e.target.value.replace(/\s+/g, ''))}
+                    />
+                    <Input
+                      label="Merchant Display Name (optional)"
+                      placeholder={restaurant?.name || 'Restaurant name'}
+                      value={upiName}
+                      onChange={(e) => setUpiName(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setUpiType('merchant')}
+                      className={`p-3 rounded-xl border text-left transition-all ${
+                        upiType === 'merchant'
+                          ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                          : 'border-slate-200 dark:border-[#2a2a2a] bg-slate-50 dark:bg-[#161616] text-slate-600 dark:text-[#a1a1aa]'
+                      }`}
+                    >
+                      <p className="text-xs font-bold">Merchant UPI (Recommended)</p>
+                      <p className="text-[10px] opacity-75 mt-0.5">Auto-fills exact bill amount in GPay / PhonePe / Paytm</p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUpiType('personal')}
+                      className={`p-3 rounded-xl border text-left transition-all ${
+                        upiType === 'personal'
+                          ? 'border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                          : 'border-slate-200 dark:border-[#2a2a2a] bg-slate-50 dark:bg-[#161616] text-slate-600 dark:text-[#a1a1aa]'
+                      }`}
+                    >
+                      <p className="text-xs font-bold">Personal UPI</p>
+                      <p className="text-[10px] opacity-75 mt-0.5">Customer enters amount manually in their UPI app</p>
+                    </button>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <Button loading={savingPayment} onClick={savePaymentSettings}>
+                      Save Merchant UPI
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-4 flex flex-col items-center justify-center bg-slate-50 dark:bg-[#161616] border border-slate-200 dark:border-[#2a2a2a] rounded-xl p-4">
+                  {upiPreviewQr ? (
+                    <>
+                      <img src={upiPreviewQr} alt="UPI QR preview" className="w-36 h-36 rounded-lg bg-white p-1.5 border border-slate-200" />
+                      <p className="text-[11px] font-bold text-slate-800 dark:text-white mt-2 truncate max-w-full">{upiId.trim()}</p>
+                      <p className="text-[10px] text-slate-500 dark:text-[#71717a] font-semibold">
+                        Live preview ({upiType === 'merchant' ? 'amount pre-filled' : 'manual amount'})
+                      </p>
+                    </>
+                  ) : (
+                    <div className="text-center py-6 px-3">
+                      <QrCode className="w-10 h-10 text-slate-300 dark:text-[#3a3a3a] mx-auto mb-2" />
+                      <p className="text-xs font-semibold text-slate-500 dark:text-[#71717a]">
+                        Enter a valid UPI ID to preview the checkout QR
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
             {/* Tax Settings (CGST / SGST) */}
             <section className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-5 sm:p-6 shadow-sm dark:shadow-premium flex flex-col">
               <div className="flex items-center justify-between mb-1">
@@ -1267,6 +1428,7 @@ export default function Settings() {
                 <Button onClick={saveRewards}>{t('generic.save')}</Button>
               </div>
             </section>
+            </div>
           </div>
         )}
 

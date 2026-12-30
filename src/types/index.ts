@@ -30,6 +30,11 @@ export interface Restaurant {
     sgstEnabled: boolean;
     sgstPercent: number;
   };
+  payment?: {
+    upiId: string;
+    upiName?: string;
+    upiType?: 'merchant' | 'personal';
+  };
   notificationSoundUrl?: string;
   settings?: {
     ordering: {
@@ -117,6 +122,8 @@ export interface Order {
   status: 'pending' | 'accepted' | 'preparing' | 'ready' | 'served' | 'out_for_delivery' | 'delivered' | 'completed' | 'cancelled';
   note: string;
   ratingSubmitted: boolean;
+  paymentStatus?: 'unpaid' | 'verifying' | 'paid';
+  paymentMethod?: 'upi' | 'cash';
   sessionId?: string;
   isParcel?: boolean;
   orderType?: 'dinein' | 'delivery';

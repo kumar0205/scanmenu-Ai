@@ -202,15 +202,38 @@ const STATIC_ORDER_TEMPLATES: StaticOrderTemplate[] = [
 
 export const STATIC_DEMO_ORDER_COUNT = STATIC_ORDER_TEMPLATES.length;
 
-export function getMinDailyOrderCounter(restaurantId?: string | null): number {
-  return isPreviewRestaurantId(restaurantId) ? STATIC_DEMO_ORDER_COUNT : 0;
+/**
+ * From this IST date (inclusive) onwards, NO static or seeded demo orders are
+ * shown or counted — only real live orders placed by users appear in Orders,
+ * Dashboard, and Analytics. Dates strictly before this cutoff retain demo data.
+ */
+export const DEMO_STATIC_ORDERS_CUTOFF_DATE = '2026-12-30';
+
+export function isBeforeDemoOrdersCutoff(dateStr: string): boolean {
+  return Boolean(dateStr) && dateStr < DEMO_STATIC_ORDERS_CUTOFF_DATE;
+}
+
+export function getMinDailyOrderCounter(
+  restaurantId?: string | null,
+  dateStr: string = getTodayISTLocal()
+): number {
+  return isPreviewRestaurantId(restaurantId) && isBeforeDemoOrdersCutoff(dateStr)
+    ? STATIC_DEMO_ORDER_COUNT
+    : 0;
 }
 
 export function isStaticDemoOrderId(orderId: string): boolean {
   return orderId.startsWith('demo-static-');
 }
 
+export function isSeededDemoOrderId(orderId: string): boolean {
+  return isStaticDemoOrderId(orderId) || orderId.startsWith('demo-order-');
+}
+
 export function buildStaticDemoOrdersForDate(dateStr: string): Order[] {
+  if (!isBeforeDemoOrdersCutoff(dateStr)) {
+    return [];
+  }
   const isToday = dateStr === getTodayISTLocal();
   return STATIC_ORDER_TEMPLATES.map((tpl) => {
     const subtotal = tpl.items.reduce((sum, item) => sum + item.price * item.qty, 0);
@@ -299,10 +322,17 @@ export function mergeOrdersWithStaticDemo(
   const byId = new Map<string, Order>();
 
   staticOrders.forEach((o) => byId.set(o.id, o));
-  filteredLive.forEach((o) => byId.set(o.id, o));
+  filteredLive.forEach((o) => {
+    const oDate = o.orderDate || startDate;
+    // From cutoff date onwards, hide any static or seeded demo orders so only live user orders appear
+    if (!isBeforeDemoOrdersCutoff(oDate) && isSeededDemoOrderId(o.id)) {
+      return;
+    }
+    byId.set(o.id, o);
+  });
 
-  // Ensure live orders never collide with static demo order numbers (#1..#5)
-  // or with each other on the same day.
+  // Group by date so pre-cutoff days keep non-colliding #1..#5 static IDs
+  // while cutoff+ days keep live order IDs untouched.
   const byDate = new Map<string, Order[]>();
   Array.from(byId.values()).forEach((order) => {
     const key = order.orderDate || startDate;
@@ -312,7 +342,13 @@ export function mergeOrdersWithStaticDemo(
   });
 
   const normalized: Order[] = [];
-  byDate.forEach((dayOrders) => {
+  byDate.forEach((dayOrders, dateKey) => {
+    if (!isBeforeDemoOrdersCutoff(dateKey)) {
+      // Cutoff date onwards: only real live orders, no synthetic renumbering offset
+      dayOrders.forEach((o) => normalized.push(o));
+      return;
+    }
+
     const staticOrOverride = dayOrders.filter((o) => isStaticDemoOrderId(o.id));
     const liveOnly = dayOrders
       .filter((o) => !isStaticDemoOrderId(o.id))

@@ -317,14 +317,13 @@ export function AdminHeader({ title, children, showDatePicker = true, showStoreT
         {/* Restaurant Switcher & Status Toggle */}
         {showStoreToggle && restaurant && (
           <div className="flex items-center gap-1.5 sm:gap-3 px-2 sm:px-3 py-1.5 bg-slate-50 dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-xl shrink-0">
-            <div className="hidden sm:flex items-center gap-2">
-              <span className="text-sm leading-none">🏪</span>
-              <span className="hidden md:inline truncate max-w-[100px] text-xs font-bold text-slate-800 dark:text-premium-text">
+            <div className="hidden md:flex items-center">
+              <span className="truncate max-w-[140px] text-xs font-bold text-slate-800 dark:text-premium-text">
                 {restaurant.name}
               </span>
             </div>
             
-            <div className="flex items-center gap-1.5 sm:gap-2 sm:border-l sm:border-slate-200 sm:dark:border-premium-border sm:pl-2.5 shrink-0 select-none">
+            <div className="flex items-center gap-1.5 sm:gap-2 md:border-l md:border-slate-200 md:dark:border-premium-border md:pl-2.5 shrink-0 select-none">
               <span className={`w-2 h-2 rounded-full shrink-0 ${isStoreOpen ? 'bg-premium-success animate-pulse' : 'bg-premium-danger'}`} />
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-550 dark:text-premium-muted hidden sm:inline whitespace-nowrap">
                 {isStoreOpen ? 'Open' : 'Closed'}
@@ -350,10 +349,21 @@ export function AdminHeader({ title, children, showDatePicker = true, showStoreT
         {showProfile && <div className="relative" ref={profileRef}>
           <button
             onClick={() => setIsProfileOpen(!isProfileOpen)}
-            className="w-8 h-8 rounded-full bg-premium-primary/10 border border-premium-primary/30 flex items-center justify-center text-xs font-bold text-premium-primary select-none hover:border-premium-primary transition focus:outline-none"
-            aria-label="User Profile"
+            className="w-8 h-8 rounded-full bg-premium-primary/10 border border-premium-primary/30 flex items-center justify-center text-xs font-bold text-premium-primary select-none hover:border-premium-primary transition focus:outline-none overflow-hidden"
+            aria-label="Restaurant Profile"
           >
-            {user?.displayName?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || 'A'}
+            {restaurant?.logoUrl ? (
+              <img
+                src={restaurant.logoUrl}
+                alt={restaurant.name || 'Restaurant logo'}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              restaurant?.name?.charAt(0).toUpperCase() ||
+              user?.displayName?.charAt(0).toUpperCase() ||
+              user?.email?.charAt(0).toUpperCase() ||
+              'R'
+            )}
           </button>
 
           {isProfileOpen && (

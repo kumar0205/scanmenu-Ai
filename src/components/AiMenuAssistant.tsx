@@ -6,6 +6,7 @@ import {
   AiApiError,
   type AiCartSnapshotItem,
   type AiChatHistoryTurn,
+  type AiDraftItem,
   type AiOrderPayload,
 } from '../utils/aiApi';
 import { useVisualViewportOverlay, isDesktopPointer } from '../hooks/useMobileViewport';
@@ -123,24 +124,29 @@ function OrderDraftCard({
 
       <div className="space-y-1.5 border-y border-amber-200/70 py-2">
         {preview.items.map((item) => (
-          <div key={item.itemId} className="flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span
-                className={`w-2.5 h-2.5 rounded-sm shrink-0 border flex items-center justify-center ${
-                  item.isVeg ? 'border-green-600' : 'border-red-600'
-                }`}
-              >
+          <div key={item.itemId} className="space-y-0.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <span
-                  className={`w-1 h-1 rounded-full ${item.isVeg ? 'bg-green-600' : 'bg-red-600'}`}
-                />
-              </span>
-              <span className="text-stone-800 font-semibold truncate">
-                {item.name} <span className="text-stone-500 font-medium">×{item.qty}</span>
+                  className={`w-2.5 h-2.5 rounded-sm shrink-0 border flex items-center justify-center ${
+                    item.isVeg ? 'border-green-600' : 'border-red-600'
+                  }`}
+                >
+                  <span
+                    className={`w-1 h-1 rounded-full ${item.isVeg ? 'bg-green-600' : 'bg-red-600'}`}
+                  />
+                </span>
+                <span className="text-stone-800 font-semibold truncate">
+                  {item.name} <span className="text-stone-500 font-medium">×{item.qty}</span>
+                </span>
+              </div>
+              <span className="font-bold text-stone-900 shrink-0">
+                {formatCurrency(item.price * item.qty, currency)}
               </span>
             </div>
-            <span className="font-bold text-stone-900 shrink-0">
-              {formatCurrency(item.price * item.qty, currency)}
-            </span>
+            {item.notes && (
+              <p className="pl-4 text-[11px] italic text-stone-500 break-words">Note: {item.notes}</p>
+            )}
           </div>
         ))}
       </div>
@@ -245,18 +251,54 @@ function loadStoredMessages(storageKey: string): ChatMessage[] {
   }
 }
 
+function loadStoredDraft(storageKey: string): AiDraftItem[] {
+  try {
+    const raw = localStorage.getItem(`${storageKey}:draft`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (d): d is AiDraftItem =>
+          Boolean(d) &&
+          typeof d === 'object' &&
+          typeof d.id === 'string' &&
+          d.id.trim().length > 0 &&
+          Number.isInteger(d.qty) &&
+          d.qty > 0
+      )
+      .slice(0, 40);
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredDraft(storageKey: string, draft: AiDraftItem[]): void {
+  try {
+    if (draft.length === 0) {
+      localStorage.removeItem(`${storageKey}:draft`);
+    } else {
+      localStorage.setItem(`${storageKey}:draft`, JSON.stringify(draft));
+    }
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
 function saveStoredMessages(storageKey: string, messages: ChatMessage[]): void {
   try {
-    const toStore = messages
-      .filter((m) => !m.isError)
-      .slice(-MAX_STORED_MESSAGES)
-      .map(({ id, role, text, orderCompletedLabel, previewDismissed }) => ({
-        id,
-        role,
-        text,
-        ...(orderCompletedLabel ? { orderCompletedLabel } : {}),
-        ...(previewDismissed ? { previewDismissed } : {}),
-      }));
+    const filtered = messages.filter((m) => !m.isError).slice(-MAX_STORED_MESSAGES);
+    const lastPreviewIdx = [...filtered].reverse().findIndex((m) => Boolean(m.orderPreview));
+    const keepPreviewIndex = lastPreviewIdx >= 0 ? filtered.length - 1 - lastPreviewIdx : -1;
+
+    const toStore = filtered.map((m, idx) => ({
+      id: m.id,
+      role: m.role,
+      text: m.text,
+      ...(idx === keepPreviewIndex && m.orderPreview ? { orderPreview: m.orderPreview } : {}),
+      ...(m.orderCompletedLabel ? { orderCompletedLabel: m.orderCompletedLabel } : {}),
+      ...(m.previewDismissed ? { previewDismissed: m.previewDismissed } : {}),
+    }));
     if (toStore.length === 0) {
       localStorage.removeItem(storageKey);
     } else {
@@ -287,6 +329,7 @@ export function AiMenuAssistant({
   const [sending, setSending] = useState(false);
   const [executingOrderId, setExecutingOrderId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadStoredMessages(storageKey));
+  const [currentDraft, setCurrentDraft] = useState<AiDraftItem[]>(() => loadStoredDraft(storageKey));
   const lastStorageKeyRef = useRef(storageKey);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -296,6 +339,7 @@ export function AiMenuAssistant({
     if (lastStorageKeyRef.current !== storageKey) {
       lastStorageKeyRef.current = storageKey;
       setMessages(loadStoredMessages(storageKey));
+      setCurrentDraft(loadStoredDraft(storageKey));
     }
   }, [storageKey]);
 
@@ -305,10 +349,18 @@ export function AiMenuAssistant({
     }
   }, [storageKey, messages]);
 
+  useEffect(() => {
+    if (lastStorageKeyRef.current === storageKey) {
+      saveStoredDraft(storageKey, currentDraft);
+    }
+  }, [storageKey, currentDraft]);
+
   function handleClearChat() {
     setMessages([]);
+    setCurrentDraft([]);
     try {
       localStorage.removeItem(storageKey);
+      localStorage.removeItem(`${storageKey}:draft`);
     } catch {
       // Ignore storage errors
     }
@@ -349,6 +401,7 @@ export function AiMenuAssistant({
       if (payload.type === 'place_dinein_order') {
         const ok = await onPlaceDineInOrder(payload);
         if (ok) {
+          setCurrentDraft([]);
           setMessages((prev) =>
             prev.map((m) =>
               m.id === messageId
@@ -365,6 +418,7 @@ export function AiMenuAssistant({
         }
       } else {
         onAddItemsToCart(payload);
+        setCurrentDraft([]);
         setMessages((prev) =>
           prev.map((m) =>
             m.id === messageId
@@ -397,7 +451,7 @@ export function AiMenuAssistant({
 
     const historyForApi: AiChatHistoryTurn[] = messages
       .filter((m) => !m.isError)
-      .slice(-12)
+      .slice(-20)
       .map((m) => ({ role: m.role, text: m.text }));
 
     setMessages((prev) => [...prev, userMsg]);
@@ -412,9 +466,21 @@ export function AiMenuAssistant({
         tableNumber: isDineIn ? tableNumber : '',
         cart: cartItems,
         history: historyForApi,
+        currentDraft,
       });
 
       const modelMsgId = `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const nextDraft: AiDraftItem[] = Array.isArray(res.draftItems)
+        ? res.draftItems
+        : res.orderPreview
+          ? res.orderPreview.items.map((item) => ({
+              id: item.itemId,
+              name: item.name,
+              qty: item.qty,
+              ...(item.notes ? { notes: item.notes } : {}),
+            }))
+          : [];
+
       const modelMsg: ChatMessage = {
         id: modelMsgId,
         role: 'model',
@@ -422,7 +488,14 @@ export function AiMenuAssistant({
         orderPreview: res.orderAction ? null : res.orderPreview,
       };
 
-      setMessages((prev) => [...prev, modelMsg]);
+      setCurrentDraft(res.orderAction ? [] : nextDraft);
+      // Keep only the latest draft card active so guests always tap Place Order on the full updated draft.
+      setMessages((prev) => [
+        ...(Array.isArray(res.draftItems) || res.orderPreview
+          ? prev.map((m) => (m.orderPreview ? { ...m, orderPreview: null } : m))
+          : prev),
+        modelMsg,
+      ]);
 
       if (res.orderAction) {
         await executeOrderPayload(modelMsgId, res.orderAction);
@@ -455,6 +528,7 @@ export function AiMenuAssistant({
   }
 
   function dismissPreview(messageId: string) {
+    setCurrentDraft([]);
     setMessages((prev) =>
       prev.map((m) => {
         if (m.id !== messageId) return m;

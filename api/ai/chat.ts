@@ -7,11 +7,10 @@ import {
   isPreviewSlug,
   type MenuItemRecord,
 } from './_lib/restaurant.js';
-import { retrieveRelevantChunks } from './_lib/retrieval.js';
 import {
   buildSystemInstruction,
-  buildGroundedContext,
   type CartSnapshotItem,
+  type DraftSnapshotItem,
 } from './_lib/prompts.js';
 
 interface ApiRequest {
@@ -31,20 +30,15 @@ interface ChatHistoryTurn {
   text: string;
 }
 
-interface ModelOrderItemInput {
-  itemId?: string;
+interface ModelDraftItemInput {
+  id?: string;
   qty?: number;
-  pax?: number;
+  notes?: string;
 }
 
 interface ModelStructuredReply {
   reply: string;
-  hasOrderDraft?: boolean;
-  shouldPlaceOrder?: boolean;
-  customerName?: string;
-  note?: string;
-  isParcel?: boolean;
-  items?: ModelOrderItemInput[];
+  items: ModelDraftItemInput[];
 }
 
 export interface VerifiedOrderItem {
@@ -55,6 +49,7 @@ export interface VerifiedOrderItem {
   isVeg: boolean;
   categoryId: string;
   categoryName: string;
+  notes?: string;
 }
 
 // Basic per-instance sliding-window rate limiter (20 requests / 60s per IP)
@@ -92,44 +87,21 @@ function getClientIp(headers: Record<string, string | string[] | undefined>): st
 const CHAT_RESPONSE_SCHEMA = {
   type: Type.OBJECT,
   properties: {
-    reply: {
-      type: Type.STRING,
-      description: 'Short, helpful reply to the customer (2-4 lines max unless listing category items).',
-    },
-    hasOrderDraft: {
-      type: Type.BOOLEAN,
-      description: 'True when auto-ordering is enabled and matched items are ready for the customer to review/place via the interactive Place Order card.',
-    },
-    shouldPlaceOrder: {
-      type: Type.BOOLEAN,
-      description: 'MUST be false on any new order request or draft. True ONLY when the previous assistant message already asked to confirm a draft AND the customer explicitly replied yes/confirm/place it/skip AND reply does not ask them to tap a button.',
-    },
-    customerName: {
-      type: Type.STRING,
-      description: 'Customer name if provided, else empty string.',
-    },
-    note: {
-      type: Type.STRING,
-      description: 'Special cooking note if provided, else empty string.',
-    },
-    isParcel: {
-      type: Type.BOOLEAN,
-      description: 'True if customer requested takeaway/parcel, else false.',
-    },
+    reply: { type: Type.STRING },
     items: {
       type: Type.ARRAY,
       items: {
         type: Type.OBJECT,
         properties: {
-          itemId: { type: Type.STRING },
+          id: { type: Type.STRING },
           qty: { type: Type.INTEGER },
-          pax: { type: Type.INTEGER },
+          notes: { type: Type.STRING },
         },
-        required: ['itemId', 'qty'],
+        required: ['id', 'qty'],
       },
     },
   },
-  required: ['reply', 'hasOrderDraft', 'shouldPlaceOrder'],
+  required: ['reply', 'items'],
 };
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
@@ -170,6 +142,25 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         price: typeof c.price === 'number' ? c.price : undefined,
       }));
 
+    const rawDraft = Array.isArray(body.currentDraft) ? body.currentDraft : [];
+    const safeDraft: DraftSnapshotItem[] = rawDraft
+      .filter(
+        (d): d is DraftSnapshotItem =>
+          Boolean(d) &&
+          typeof d === 'object' &&
+          typeof d.id === 'string' &&
+          d.id.trim().length > 0 &&
+          Number.isInteger(d.qty) &&
+          (d.qty as number) > 0
+      )
+      .slice(0, 40)
+      .map((d) => ({
+        id: d.id.trim(),
+        ...(typeof d.name === 'string' && d.name.trim() ? { name: d.name.trim().slice(0, 120) } : {}),
+        qty: Math.min(d.qty, 50),
+        ...(typeof d.notes === 'string' && d.notes.trim() ? { notes: d.notes.trim().slice(0, 120) } : {}),
+      }));
+
     if (!restaurantSlug) {
       return res.status(400).json({ error: 'restaurantSlug is required.' });
     }
@@ -196,30 +187,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const liveCtx = await getLiveRestaurantContext(restaurant);
     const categoryNameById = new Map(liveCtx.categories.map((c) => [c.id, c.name]));
 
-    let semanticChunks: Awaited<ReturnType<typeof retrieveRelevantChunks>>['chunks'] = [];
-    let indexed = false;
-    try {
-      const retrieved = await retrieveRelevantChunks(restaurant.id, message, 4);
-      semanticChunks = retrieved.chunks;
-      indexed = retrieved.indexed;
-    } catch (retrievalErr) {
-      logError('ai.chat.retrieval', retrievalErr);
-    }
-
-    const promptOpts = {
+    const systemInstruction = buildSystemInstruction(liveCtx, {
       isDineIn,
       tableNumber,
       autoOrderEnabled,
       storeOpenForMode,
       canAutoOrder,
       cartItems: safeCart,
-    };
-
-    const systemInstruction = buildSystemInstruction(liveCtx, promptOpts);
-    const groundedContext = buildGroundedContext(liveCtx, semanticChunks, promptOpts);
+      currentDraft: safeDraft,
+    });
 
     const rawHistory = Array.isArray(body.history) ? body.history : [];
-    const safeHistory: ChatHistoryTurn[] = rawHistory
+    const recent: ChatHistoryTurn[] = rawHistory
       .filter(
         (t): t is ChatHistoryTurn =>
           Boolean(t) &&
@@ -228,25 +207,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           typeof t.text === 'string' &&
           t.text.trim().length > 0
       )
-      .slice(-12)
-      .map((t) => ({ role: t.role, text: t.text.trim().slice(0, 600) }));
+      .slice(-20)
+      .map((t) => ({ role: t.role, text: t.text.trim().slice(0, 800) }));
 
-    const historyText =
-      safeHistory.length > 0
-        ? `RECENT CONVERSATION:\n${safeHistory
-            .map((t) => `${t.role === 'user' ? 'Customer' : 'Assistant'}: ${t.text}`)
-            .join('\n')}\n\n`
-        : '';
-
-    const prompt = `${groundedContext}\n\n${historyText}CUSTOMER MESSAGE:\n${message}`;
+    while (recent[0]?.role === 'model') recent.shift();
 
     const response = await client.models.generateContent({
       model: config.chatModel,
-      contents: prompt,
+      contents: [...recent, { role: 'user' as const, text: message }].map((m) => ({
+        role: m.role,
+        parts: [{ text: m.text }],
+      })),
       config: {
         systemInstruction,
-        temperature: 0.2,
-        maxOutputTokens: 512,
+        maxOutputTokens: 768,
         responseMimeType: 'application/json',
         responseSchema: CHAT_RESPONSE_SCHEMA,
       },
@@ -261,12 +235,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     try {
       parsed = JSON.parse(rawText) as ModelStructuredReply;
     } catch {
-      parsed = { reply: rawText, shouldPlaceOrder: false };
+      parsed = { reply: rawText, items: [] };
     }
 
     const reply = (parsed.reply || '').trim() || 'How can I help you with the menu?';
 
-    // Server-side verification of any AI-requested order draft or confirmed order
+    // Server-side verification of draft items — totals/taxes are ALWAYS calculated by the app.
     interface VerifiedOrderPayload {
       type: 'place_dinein_order' | 'add_to_cart';
       customerName: string;
@@ -278,24 +252,29 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       totalAmount: number;
     }
 
-    let orderAction: VerifiedOrderPayload | null = null;
     let orderPreview: VerifiedOrderPayload | null = null;
+    const draftItems: DraftSnapshotItem[] = [];
 
-    if (canAutoOrder && (parsed.shouldPlaceOrder || parsed.hasOrderDraft) && Array.isArray(parsed.items) && parsed.items.length > 0) {
+    if (canAutoOrder && Array.isArray(parsed.items) && parsed.items.length > 0) {
       const itemMap = new Map<string, MenuItemRecord>(liveCtx.availableItems.map((i) => [i.id, i]));
       const verifiedItems: VerifiedOrderItem[] = [];
 
       for (const reqItem of parsed.items) {
-        const rawId = typeof reqItem.itemId === 'string' ? reqItem.itemId.trim() : '';
-        const qty = Number.isInteger(reqItem.qty) && (reqItem.qty as number) > 0 ? Math.min(reqItem.qty as number, 50) : 1;
+        const rawId = typeof reqItem.id === 'string' ? reqItem.id.trim() : '';
+        if (!rawId) continue;
 
-        // Support combo cart IDs like "<itemId>-combo-2p" or base item IDs
+        const rawQty = typeof reqItem.qty === 'number' ? reqItem.qty : 1;
+        if (!Number.isFinite(rawQty) || rawQty <= 0) continue;
+        const qty = Math.min(Math.max(1, Math.round(rawQty)), 50);
+        const notes = typeof reqItem.notes === 'string' ? reqItem.notes.trim().slice(0, 120) : '';
+
+        // Support combo IDs like "<itemId>-combo-2p" or base item IDs
         let baseId = rawId;
-        let requestedPax = typeof reqItem.pax === 'number' ? reqItem.pax : undefined;
+        let requestedPax: number | undefined;
         const comboSuffix = rawId.match(/^(.*)-combo-(\d+)p$/);
         if (comboSuffix) {
           baseId = comboSuffix[1];
-          if (!requestedPax) requestedPax = Number(comboSuffix[2]);
+          requestedPax = Number(comboSuffix[2]);
         }
 
         const dbItem = itemMap.get(baseId);
@@ -315,7 +294,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
         const existing = verifiedItems.find((v) => v.itemId === itemId);
         if (existing) {
-          existing.qty += qty;
+          existing.qty = Math.min(50, existing.qty + qty);
+          if (notes && existing.notes !== notes) {
+            existing.notes = existing.notes ? `${existing.notes}; ${notes}`.slice(0, 120) : notes;
+          }
         } else {
           verifiedItems.push({
             itemId,
@@ -325,6 +307,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             isVeg: Boolean(dbItem.isVeg),
             categoryId: dbItem.categoryId || '',
             categoryName: categoryNameById.get(dbItem.categoryId) || 'Menu',
+            ...(notes ? { notes } : {}),
           });
         }
       }
@@ -336,63 +319,49 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         const taxes = Math.round(subtotal * (cgstRate + sgstRate) * 100) / 100;
         const totalAmount = Math.round((subtotal + taxes) * 100) / 100;
 
-        const payload: VerifiedOrderPayload = {
+        const combinedNotes = verifiedItems
+          .filter((i) => i.notes)
+          .map((i) => `${i.name}: ${i.notes}`)
+          .join('; ')
+          .slice(0, 200);
+
+        for (const v of verifiedItems) {
+          draftItems.push({
+            id: v.itemId,
+            name: v.name,
+            qty: v.qty,
+            ...(v.notes ? { notes: v.notes } : {}),
+          });
+        }
+
+        orderPreview = {
           type: isDineIn ? 'place_dinein_order' : 'add_to_cart',
-          customerName: typeof parsed.customerName === 'string' ? parsed.customerName.trim().slice(0, 60) : '',
-          note: typeof parsed.note === 'string' ? parsed.note.trim().slice(0, 200) : '',
-          isParcel: Boolean(parsed.isParcel),
+          customerName: '',
+          note: combinedNotes,
+          isParcel: false,
           items: verifiedItems,
           subtotal,
           taxes,
           totalAmount,
         };
-
-        const lastHistoryTurn = safeHistory[safeHistory.length - 1];
-        const hasPriorDraftPrompt = Boolean(
-          lastHistoryTurn?.role === 'model' &&
-          /(place order|add to cart|tap.*confirm|confirm your order|below to confirm|order draft|confirm to place)/i.test(
-            lastHistoryTurn.text
-          )
-        );
-        const msgLower = message.trim().toLowerCase();
-        const isExplicitConfirmation =
-          !(/\b(add|also|change|remove|instead)\b/.test(msgLower) || /\d/.test(msgLower)) &&
-          /^(yes|yeah|yep|yup|confirm|confirmed|ok|okay|sure|proceed|place it|go ahead|skip|done|do it|send it|place the order|add to cart)(\s+(please|now|it|order|the order|to cart))?[.!]*$/.test(
-            msgLower
-          );
-        const replyAsksToConfirm =
-          /(tap.*place order|tap.*add to cart|below to confirm|please confirm)/i.test(reply);
-
-        const canExecuteOrderNow =
-          Boolean(parsed.shouldPlaceOrder) &&
-          hasPriorDraftPrompt &&
-          isExplicitConfirmation &&
-          !replyAsksToConfirm;
-
-        if (canExecuteOrderNow) {
-          orderAction = payload;
-        } else {
-          orderPreview = payload;
-        }
       }
     }
 
     log('ai.chat', {
       restaurantId: restaurant.id,
-      indexed,
-      chunkMatches: semanticChunks.length,
       canAutoOrder,
-      placedOrderAction: Boolean(orderAction),
+      draftCount: draftItems.length,
       hasOrderPreview: Boolean(orderPreview),
     });
 
     return res.status(200).json({
       reply,
       restaurantName: restaurant.name,
-      indexed,
+      indexed: Boolean(restaurant.aiIndexMeta?.lastIndexedAt),
       canAutoOrder,
-      orderAction,
+      orderAction: null,
       orderPreview,
+      draftItems,
     });
   } catch (err: unknown) {
     if (err instanceof AiConfigError) {

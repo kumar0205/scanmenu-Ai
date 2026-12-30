@@ -15,6 +15,13 @@ export interface AiChatHistoryTurn {
   text: string;
 }
 
+export interface AiDraftItem {
+  id: string;
+  name?: string;
+  qty: number;
+  notes?: string;
+}
+
 export interface AiOrderItem {
   itemId: string;
   name: string;
@@ -23,6 +30,7 @@ export interface AiOrderItem {
   isVeg: boolean;
   categoryId: string;
   categoryName: string;
+  notes?: string;
 }
 
 export interface AiOrderPayload {
@@ -43,6 +51,7 @@ export interface AiChatRequest {
   tableNumber?: string;
   cart?: AiCartSnapshotItem[];
   history?: AiChatHistoryTurn[];
+  currentDraft?: AiDraftItem[];
 }
 
 export interface AiChatResponse {
@@ -52,6 +61,7 @@ export interface AiChatResponse {
   canAutoOrder: boolean;
   orderAction: AiOrderPayload | null;
   orderPreview: AiOrderPayload | null;
+  draftItems?: AiDraftItem[];
 }
 
 export interface AiIndexMeta {

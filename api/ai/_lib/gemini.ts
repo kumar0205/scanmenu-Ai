@@ -21,7 +21,7 @@ export function getGeminiConfig(): GeminiConfig {
 
   return {
     apiKey,
-    chatModel: process.env.GEMINI_CHAT_MODEL?.trim() || 'gemini-2.5-flash',
+    chatModel: process.env.GEMINI_CHAT_MODEL?.trim() || process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
     embeddingModel: process.env.GEMINI_EMBEDDING_MODEL?.trim() || 'gemini-embedding-001',
   };
 }

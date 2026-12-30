@@ -2,6 +2,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  setDoc,
+  deleteDoc,
   updateDoc,
   writeBatch,
   Timestamp,
@@ -801,5 +803,78 @@ export async function updateOrderStatusAndAnalytics(
     // rollup writes fail (e.g. waiter/demo rules not yet deployed or malformed legacy item).
     console.warn('Atomic analytics rollup failed; falling back to direct order status update:', analyticsErr);
     await updateDoc(orderRef, updatePayloadTerminal);
+  }
+}
+
+/**
+ * Permanently deletes an order and reconciles every dependent collection:
+ *  - deletes `restaurants/{restaurantId}/orders/{orderId}`
+ *  - deletes any matching rating doc `ratings/{orderId}` (best-effort)
+ *  - removes stale `dailySnapshots/{orderDate}` so past Dashboard/Orders never resurrect it
+ *  - recomputes (or deletes if empty) `analytics/{orderDate}` and `analyticsMonthly/{YYYY-MM}`
+ *    directly from the remaining live Firestore orders
+ */
+export async function deleteOrderAndSyncAnalytics(
+  restaurantId: string,
+  order: Order
+): Promise<void> {
+  const orderDate = getOrderDateIST(order);
+  const monthStr = orderDate.slice(0, 7);
+
+  // 1. Delete the order document itself (must succeed)
+  await deleteDoc(doc(db, 'restaurants', restaurantId, 'orders', order.id));
+
+  // 2. Delete matching rating doc if any (best-effort)
+  await deleteDoc(doc(db, 'restaurants', restaurantId, 'ratings', order.id)).catch(() => {});
+
+  // 3. Remove stale daily snapshot for that date so past Dashboard/Orders reload cleanly
+  await deleteDoc(doc(db, 'restaurants', restaurantId, 'dailySnapshots', orderDate)).catch(() => {});
+
+  // 4. Recompute daily analytics doc for `orderDate` from remaining Firestore orders
+  try {
+    const ordersRef = collection(db, 'restaurants', restaurantId, 'orders');
+    const daySnap = await getDocs(query(ordersRef, where('orderDate', '==', orderDate)));
+    const remainingDayOrders = daySnap.docs.map((d) => ({ id: d.id, ...d.data() } as Order));
+    const dailyRef = doc(db, 'restaurants', restaurantId, 'analytics', orderDate);
+
+    if (remainingDayOrders.length === 0) {
+      await deleteDoc(dailyRef);
+    } else {
+      const recomputedDay = computeDayAnalyticsFromOrders(orderDate, remainingDayOrders);
+      if (recomputedDay) {
+        await setDoc(dailyRef, recomputedDay);
+      } else {
+        await deleteDoc(dailyRef);
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to reconcile daily analytics doc after order deletion:', err);
+  }
+
+  // 5. Recompute monthly analytics doc for `monthStr` from remaining Firestore orders
+  try {
+    const ordersRef = collection(db, 'restaurants', restaurantId, 'orders');
+    const monthSnap = await getDocs(
+      query(
+        ordersRef,
+        where('orderDate', '>=', `${monthStr}-01`),
+        where('orderDate', '<=', `${monthStr}-31`)
+      )
+    );
+    const remainingMonthOrders = monthSnap.docs.map((d) => ({ id: d.id, ...d.data() } as Order));
+    const monthlyRef = doc(db, 'restaurants', restaurantId, 'analyticsMonthly', monthStr);
+
+    if (remainingMonthOrders.length === 0) {
+      await deleteDoc(monthlyRef);
+    } else {
+      const recomputedMonth = computeMonthAnalyticsFromOrders(monthStr, remainingMonthOrders);
+      if (recomputedMonth) {
+        await setDoc(monthlyRef, recomputedMonth);
+      } else {
+        await deleteDoc(monthlyRef);
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to reconcile monthly analytics doc after order deletion:', err);
   }
 }
