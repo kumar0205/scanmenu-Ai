@@ -24,25 +24,25 @@
       <style>
         .sm-loader{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:#FBFAF8;font-family:Poppins,"Plus Jakarta Sans",system-ui,sans-serif}
         .sm-loader.sm-dark{background:#0B0F19}
-        .sm-frame{position:relative;width:132px;height:132px;display:grid;place-items:center}
-        .sm-frame i{position:absolute;width:28px;height:28px;border:4px solid #7C3AED;animation:sm-focus 1.8s ease-in-out infinite}
-        .sm-frame i:nth-child(1){top:0;left:0;border-width:4px 0 0 4px;border-radius:12px 0 0 0;--x:6px;--y:6px}
-        .sm-frame i:nth-child(2){top:0;right:0;border-width:4px 4px 0 0;border-radius:0 12px 0 0;--x:-6px;--y:6px}
-        .sm-frame i:nth-child(3){bottom:0;right:0;border-width:0 4px 4px 0;border-radius:0 0 12px 0;--x:-6px;--y:-6px}
-        .sm-frame i:nth-child(4){bottom:0;left:0;border-width:0 0 4px 4px;border-radius:0 0 0 12px;--x:6px;--y:-6px}
-        .sm-frame img{width:80px;height:80px;border-radius:18px;box-shadow:0 12px 32px rgba(124,58,237,.3)}
-        .sm-scan{position:absolute;left:10px;right:10px;top:16px;height:3px;border-radius:3px;background:#A78BFA;box-shadow:0 0 14px 4px rgba(139,92,246,.45);animation:sm-scan 1.8s ease-in-out infinite}
+        .sm-dots{position:relative;width:76px;height:76px}
+        .sm-dots i{position:absolute;top:50%;left:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#7C3AED;will-change:transform,opacity;animation:sm-dot-wave 1s linear infinite;animation-delay:var(--d);transform:rotate(var(--a)) translateY(-26px) scale(.92);opacity:.28}
+        .sm-loader.sm-dark .sm-dots i{background:#A78BFA}
+        .sm-dots i:nth-child(1){--a:0deg;--d:-1s}
+        .sm-dots i:nth-child(2){--a:45deg;--d:-.875s}
+        .sm-dots i:nth-child(3){--a:90deg;--d:-.75s}
+        .sm-dots i:nth-child(4){--a:135deg;--d:-.625s}
+        .sm-dots i:nth-child(5){--a:180deg;--d:-.5s}
+        .sm-dots i:nth-child(6){--a:225deg;--d:-.375s}
+        .sm-dots i:nth-child(7){--a:270deg;--d:-.25s}
+        .sm-dots i:nth-child(8){--a:315deg;--d:-.125s}
         .sm-text{margin:0;font-size:15px;font-weight:600;color:#57524B}
         .sm-loader.sm-dark .sm-text{color:#CBD5E1}
-        @keyframes sm-scan{0%,100%{transform:translateY(0)}50%{transform:translateY(97px)}}
-        @keyframes sm-focus{0%,100%{transform:translate(0,0)}50%{transform:translate(var(--x),var(--y))}}
-        @media (prefers-reduced-motion:reduce){.sm-frame i,.sm-scan{animation:none}.sm-scan{display:none}}
+        @keyframes sm-dot-wave{0%,100%{transform:rotate(var(--a)) translateY(-26px) scale(1.48);opacity:1}12.5%{transform:rotate(var(--a)) translateY(-26px) scale(1.22);opacity:.72}25%{transform:rotate(var(--a)) translateY(-26px) scale(1);opacity:.42}37.5%,75%{transform:rotate(var(--a)) translateY(-26px) scale(.92);opacity:.26}87.5%{transform:rotate(var(--a)) translateY(-26px) scale(1.18);opacity:.65}}
+        @media (prefers-reduced-motion:reduce){.sm-dots i{animation:none}.sm-dots i:nth-child(1){transform:rotate(0deg) translateY(-26px) scale(1.35);opacity:1}.sm-dots i:nth-child(2),.sm-dots i:nth-child(8){transform:rotate(var(--a)) translateY(-26px) scale(1.1);opacity:.6}}
       </style>
       <div class="sm-loader" role="status" aria-live="polite" id="sm-boot-loader">
-        <div class="sm-frame" aria-hidden="true">
-          <i></i><i></i><i></i><i></i>
-          <img src="/scanmenu-logo.svg" alt="" />
-          <span class="sm-scan"></span>
+        <div class="sm-dots" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
         </div>
         <p class="sm-text" id="sm-boot-text">Loading ScanMenu…</p>
       </div>

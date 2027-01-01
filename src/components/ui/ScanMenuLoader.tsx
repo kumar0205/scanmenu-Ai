@@ -1,5 +1,4 @@
 import { useLocation } from 'react-router-dom';
-import { ScanMenuLogo } from './ScanMenuLogo';
 
 const EXACT_ROUTE_MESSAGES: Record<string, string> = {
   '/': 'Loading ScanMenu…',
@@ -67,13 +66,15 @@ export default function ScanMenuLoader({
       role="status"
       aria-live="polite"
     >
-      <div className="sm-frame" aria-hidden="true">
+      <div className="sm-dots" aria-hidden="true">
         <i />
         <i />
         <i />
         <i />
-        <ScanMenuLogo className="sm-logo" />
-        <span className="sm-scan" />
+        <i />
+        <i />
+        <i />
+        <i />
       </div>
       <p className="sm-text">{text}</p>
     </div>
